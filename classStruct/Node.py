@@ -20,112 +20,66 @@ class Node:
     along with cost-related attributes for pathfinding algorithms.
 
     Attributes:
-        lon (float): Longitude of the node.
-        lat (float): Latitude of the node.
-        curr_cost (float): Total cost to reach this node from the start node.
-        distance_cost (float): Cost associated with the distance from the initial node.
+        x (float): x position of the the node.
+        y (float): y position of the node
+        g_score (float): Total cost to reach this node from the start node.
+        f_Score (float): Cost associated with the distance from the initial node.
+        is_entrance (boolean): check if node is an entrance
+        building_id (boolean): the id of the building
     """
 
-    def __init__(self, lat, lon, is_entrance, building_id):
+    def __init__(self, x, y, use_global_coords, is_entrance, building_id, corresponding_entrance_node = None):
         """
         Initializes a Node with longitude and latitude.
 
         Parameters:
-            lon (float): Longitude of the node.
-            lat (float): Latitude of the node.
+            x (float): x position of the the node.
+            y (float): y position of the node
+            use_global_coords (boolean): boolean if we are using longditude/latitude or local coordinate system in yards
+            curr_cost (float): Total cost to reach this node from the start node.
+            distance_cost (float): Cost associated with the distance from the initial node.
+            is_entrance (boolean): check if node is an entrance
+            building_id (string): the id (name) of the building 
         """
 
-        self.__lon = float(lon)
-        self.__lat = float(lat)
+        self.x = x
+        self.y = y
+        self.use_global_coords = use_global_coords
 
-        self.__curr_cost = 0.0 # Total current cost
-        self.__distance_cost = 0.0 # Cost for distance from initial node
+        self.g_score = float('inf') # Total current cost
+        self.f_score = float('inf') # Cost for distance from initial node
 
-        self.is_entrance = False
-        self.building_id = "building id", # ID = -1 if outdoor
+        self.building_id = building_id # ID = "Outdoor" if outdoor
+        self.is_entrance = is_entrance
+        self.corresponding_entrance_node = corresponding_entrance_node # Get the corresponding node to an entrance
 
 
-    def get_coords(self):
-        """
-        Returns the coordinates of the node.
+    def __eq__(self, other):
+        return isinstance(other, Node) and (self.x, self.y) == (other.x, other.y)
 
-        Returns:
-            list: A list containing the longitude and latitude of the node.
-        """
+    def __hash__(self):
+        return hash((self.x, self.y))
 
-        return [self.__lon, self.__lat]
+    def __lt__(self, other):
+        # Needed for heapq when f_scores are equal
+        return (self.f_score, self.x, self.y) < (other.f_score, other.x, other.y)
 
-    def get_curr_cost(self):
-        """
-        Returns the current cost to reach this node.
+    def update_cost(self, goal_x, goal_y):
+        self.f_score = self.g_score + self.heuristic(goal_x, goal_y)
 
-        Returns:
-            float: The current cost associated with reaching this node.
-        """
-
-        return self.__curr_cost
-
-    def get_distance_cost(self):
-        """
-        Returns the cost associated with the distance from the initial node.
-
-        Returns:
-            float: The cost for distance from the initial node.
-        """
-
-        return self.__distance_cost
-
-    def set_total_cost(self, cost):
-        """
-        Updates the current total cost for the node.
-
-        Parameters:
-            cost (float): The new total cost to set for the node.
-        """
-
-        self.__curr_cost = cost
-
-    def set_distance_cost(self, new_distance_cost):
-        """
-        Updates the distance cost for the node.
-
-        Parameters:
-            new_distance_cost (float): The new distance cost to set for the node.
-        """
-
-        self.__distance_cost = new_distance_cost
-
-    def update_cost(self, goal_heuristic_lon, goal_heuristic_lat):
-        """
-        Updates the total cost of the node by adding the distance cost and the heuristic
-        cost to the goal.
-
-        Parameters:
-            goal_heuristic_lon (float): Longitude of the goal node for the heuristic calculation.
-            goal_heuristic_lat (float): Latitude of the goal node for the heuristic calculation.
-        """
-
-        heuristic_cost = self._heuristic(goal_heuristic_lon, goal_heuristic_lat)
-        self.__curr_cost = self.__distance_cost + heuristic_cost
-
-    def _heuristic(self, goal_lon, goal_lat):
-        """
-        Calculates the heuristic distance to a goal node using the
-        Haversine formula.
-
-        Parameters:
-            goal_lon (float): Longitude of the goal node.
-            goal_lat (float): Latitude of the goal node.
-
-        Returns:
-            float: The distance from the current node to the goal node in kilometers.
-        """
+    def heuristic(self, goal_x, goal_y):
+        # If using local coordinates use Euclidian distances
+        if (not self.use_global_coords):
+            return math.sqrt((self.x-goal_x)**2 + (self.y-goal_y)**2)
+        
+        # Else if using global coordinates calculate distance as below (will be using longditude and latidude)
+        return math.sqrt((self.x-goal_x)**2 + (self.y-goal_y)**2)
 
         # Convert latitude and longitude from degrees to radians
-        lon1_rad = math.radians(self.__lon)  # Current longitude
-        lat1_rad = math.radians(self.__lat)  # Current latitude
-        lon2_rad = math.radians(goal_lon)
-        lat2_rad = math.radians(goal_lat)
+        lon1_rad = math.radians(self.x)  # Current longitude
+        lat1_rad = math.radians(self.y)  # Current latitude
+        lon2_rad = math.radians(goal_x)
+        lat2_rad = math.radians(goal_y)
 
         # Calculate differences
         delta_lon = lon2_rad - lon1_rad

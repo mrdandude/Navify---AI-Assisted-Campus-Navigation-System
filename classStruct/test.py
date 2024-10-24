@@ -1,5 +1,9 @@
-alg = LocalAStar(node1, node5, node_list, edge_list)
-path = alg.find_path()
-print(path)
+from FindTotalPath import FindTotalPath
+from database import node1, node6
+
+algorithm = FindTotalPath()
+
+algorithm.create_tree(node1, node6)
+print(algorithm.get_path())
 
 

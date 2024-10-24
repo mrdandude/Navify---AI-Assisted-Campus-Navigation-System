@@ -18,12 +18,12 @@ edge5 = Edge(node4, node6, 10)
 edge6 = Edge(node5, node6, 1)
 
 
-node_dict = [{"MU": [node1, node2, node3], 
-              "Outdoor": [node4, node5, node6]}]
+node_dict = {"MU": [node1, node2, node3], 
+              "Outdoor": [node4, node5, node6]}
 
 edge_dict = {"MU": [edge1, edge2, edge3], 
               "Outdoor": [edge5, edge6]}
 
-indoor_entrance_dict = [{"MU": [node2]}]
+indoor_entrance_dict = {"MU": [node2]}
 
-outdoor_entrance_dict = [{"MU": [node4]}]
+outdoor_entrance_dict = {"MU": [node4]}

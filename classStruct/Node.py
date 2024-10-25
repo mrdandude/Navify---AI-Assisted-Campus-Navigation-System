@@ -28,7 +28,7 @@ class Node:
         building_id (boolean): the id of the building
     """
 
-    def __init__(self, x, y, use_global_coords, is_entrance, building_id, corresponding_entrance_node = None):
+    def __init__(self, x, y, use_global_coords, is_entrance, building_id):
         """
         Initializes a Node with longitude and latitude.
 
@@ -51,7 +51,6 @@ class Node:
 
         self.building_id = building_id # ID = "Outdoor" if outdoor
         self.is_entrance = is_entrance
-        self.corresponding_entrance_node = corresponding_entrance_node # Get the corresponding node to an entrance
 
 
     def __eq__(self, other):

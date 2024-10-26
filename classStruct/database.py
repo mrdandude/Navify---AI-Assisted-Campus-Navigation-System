@@ -1,13 +1,11 @@
-from Node import Node
-from Edge import Edge
-from LocalAStar import LocalAStar  
-
+# Database class stores a dictionary of nodes, edges and the nodes in the entrances
 class Database:
     def __init__(self, node_dict, edge_dict, indoor_entrance_dict, outdoor_entrance_dict):
         self.node_dict = node_dict
         self.edge_dict = edge_dict
         self.indoor_entrance_dict = indoor_entrance_dict
         self.outdoor_entrance_dict = outdoor_entrance_dict
+        
 
     # Returns nodes and edges for a specific building
     def get_building_graph(self, building_id):
@@ -22,8 +20,10 @@ class Database:
         # If it is an indoor node return the outdoor one and vice verse
         if node in self.indoor_entrance_dict[node.building_id]: 
             return self.outdoor_entrance_dict[node.building_id][self.indoor_entrance_dict[node.building_id].index(node)]
-        else:
+        elif node in self.outdoor_entrance_dict[node.building_id]:
             return self.indoor_entrance_dict[node.building_id][self.outdoor_entrance_dict[node.building_id].index(node)]
+        else:
+            return node
 
         
 

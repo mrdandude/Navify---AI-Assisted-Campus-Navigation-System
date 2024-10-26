@@ -1,14 +1,14 @@
-from FindTotalPath import FindTotalPath
-from Node import Node
-from Edge import Edge
+from global_pathfinder import TotalPathfinder
+from graph import Node, Edge
 from database import Database
+from local_pathfinder import AStar
 
 node1 = Node(0, 0, False, "MU")
 node3 = Node(1, 1, False, "MU") 
-node2 = Node(0, 1, False, "MU") # Local coordinates
-node4 = Node(0, 0, True, "Building") # Global coordinates
+node2 = Node(1, 0, False, "MU") # Local coordinates
+node4 = Node(0, 0, True, "MU") # Global coordinates
 node5 = Node(1, 1, True, "Outdoor")
-node6 = Node(0, 1, True, "Outdoor")
+node6 = Node(1, 0, True, "Outdoor")
 edge1 = Edge(node1, node2, 3)
 edge2 = Edge(node1, node3, 9)
 edge3 = Edge(node2, node3, 5)
@@ -26,9 +26,8 @@ indoor_entrance_dict = {"MU": [node2]}
 outdoor_entrance_dict = {"MU": [node4]}
 
 data = Database(node_dict, edge_dict, indoor_entrance_dict, outdoor_entrance_dict)
-algorithm = FindTotalPath(data)
+algorithm = TotalPathfinder(data)
 
-algorithm.create_tree(node1, node6)
-print(algorithm.get_path())
+print(algorithm.find_shortest_path(node1, node6))
 
 

@@ -1,0 +1,83 @@
+from local_pathfinder import AStar
+from database import Database
+
+# TotalPathfinder is a class that finds the shortest path through different buildings linked
+class TotalPathfinder:
+    def __init__(self, database):
+        self.database = database
+        self.algorithm = AStar()
+    
+    # Find the shortest path
+    def find_shortest_path(self, start_node, goal_node):
+        node_sections = self.create_node_sections(start_node, goal_node)
+        root = TreeNode(init_node=start_node)
+        self.create_tree(root, node_sections)
+        leaf_nodes = self.get_leaf_nodes(root)
+        shortest_path_node = min(leaf_nodes, key=lambda node: node.time_to_reach_node)
+        return shortest_path_node.get_time_to_reach_node(), shortest_path_node.get_path_to_reach_node()
+
+    # Create the nodes that each part of the path will need to go through
+    def create_node_sections(self, start_node, goal_node):
+        node_sections = [[start_node], [goal_node]]
+        if start_node.building_id != goal_node.building_id:
+            if start_node.building_id != "Outdoor":
+                start_indoor_entrances, _ = self.database.get_building_entrances(start_node.building_id)
+                node_sections.insert(1, start_indoor_entrances)
+            if goal_node.building_id != "Outdoor":
+                goal_indoor_entrances, _ = self.database.get_building_entrances(goal_node.building_id)
+                node_sections.insert(-1, goal_indoor_entrances)
+        return node_sections
+        
+    # Recursively build the tree
+    def create_tree(self, tree_node, node_sections):
+        current_depth = tree_node.depth
+        if current_depth == len(node_sections) - 1:
+            return
+        for goal_node in node_sections[current_depth + 1]:
+            start_node = self.database.get_corresponding_entrance(tree_node.get_last_path_node())
+            search_building = "Outdoor" if "Outdoor" in [start_node.building_id, goal_node.building_id] else start_node.building_id
+            node_list, edge_list = self.database.get_building_graph(search_building)
+            time, path = self.algorithm.find_path(start_node, goal_node, node_list, edge_list)
+            child = TreeNode(tree_node.get_time_to_reach_node() + time, tree_node.get_path_to_reach_node() + path, depth=current_depth + 1)
+            tree_node.add_child(child)
+            self.create_tree(child, node_sections)
+
+    # Get a list of all the paths
+    def get_leaf_nodes(self, node):
+        if not node.get_children():
+            return [node]
+        return [leaf for child in node.get_children() for leaf in self.get_leaf_nodes(child)]
+    
+# Helper class to find the total path
+class TreeNode:
+    def __init__(self, time_to_reach_node=0.0, path_to_reach_node=None, depth=0, init_node=None):
+        self.children = None  # Set to None to explicitly indicate no children initially
+        self.time_to_reach_node = time_to_reach_node
+        self.path_to_reach_node = path_to_reach_node if path_to_reach_node is not None else []
+        self.depth = depth
+        if init_node != None:
+            self.last_path_node = init_node
+        
+
+    def add_child(self, child):
+        if self.children is None:
+            self.children = []
+        self.children.append(child)
+        return None
+
+    def __str__(self):
+        return f"TreeNode with time to reach node: {self.time_to_reach_node}, Path length: {len(self.path_from_previous)}"
+
+    def get_children(self):
+        return self.children if self.children is not None else []
+
+    def get_time_to_reach_node(self):
+        return self.time_to_reach_node
+
+    def get_path_to_reach_node(self):
+        return self.path_to_reach_node
+    
+    def get_last_path_node(self):
+        if len(self.path_to_reach_node) == 0:
+            return self.last_path_node
+        return self.path_to_reach_node[-1]

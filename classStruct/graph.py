@@ -19,28 +19,6 @@ class Node:
         # Comparison is no longer needed for heapq, as scores are managed separately
         return False
 
-    def heuristic(self, goal_x, goal_y):
-        # If using local coordinates use Euclidian distances
-        if (not self.use_global_coords):
-            return math.sqrt((self.x-goal_x)**2 + (self.y-goal_y)**2)
-        
-        # Else if using global coordinates calculate distance as below (will be using longditude and latidude)
-        return math.sqrt((self.x-goal_x)**2 + (self.y-goal_y)**2)
-
-        # Convert latitude and longitude from degrees to radians
-        lon1_rad = math.radians(self.x)  # Current longitude
-        lat1_rad = math.radians(self.y)  # Current latitude
-        lon2_rad = math.radians(goal_x)
-        lat2_rad = math.radians(goal_y)
-
-        # Calculate differences
-        delta_lon = lon2_rad - lon1_rad
-        delta_lat = lat2_rad - lat1_rad
-
-        # Haversine formula
-        a = math.sin(delta_lat / 2)**2 + math.cos(lat1_rad) * math.cos(lat2_rad) * math.sin(delta_lon / 2)**2
-        return R * (2 * math.atan2(math.sqrt(a), math.sqrt(1 - a)))  # Return distance
-
 class Edge: 
     def __init__(self, node1, node2, baseline_weight: float ):
         self.node1 = node1

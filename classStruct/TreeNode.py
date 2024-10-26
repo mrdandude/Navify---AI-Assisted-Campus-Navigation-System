@@ -8,11 +8,11 @@ class TreeNode:
         self.time_to_reach_node = time_to_reach_node
         self.path_to_reach_node = path_to_reach_node if path_to_reach_node is not None else []
 
-    def add_child(self, child_node):
-
+    def add_child(self, child_time, child_path):
+        child = TreeNode(self, self.time_to_reach_node+child_time, self.path_to_reach_node+child_path)
         if self.children is None:
             self.children = []
-        self.children.append(child_node)
+        self.children.append(child)
 
     def __str__(self):
         return f"TreeNode with time to reach node: {self.time_to_reach_node}, Path length: {len(self.path_from_previous)}"

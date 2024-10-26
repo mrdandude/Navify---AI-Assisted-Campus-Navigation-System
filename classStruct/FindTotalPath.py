@@ -6,61 +6,47 @@ class FindTotalPath:
     def __init__(self, database):
         self.root = TreeNode()
         self.database = database
-    
+        self.algorithm = LocalAStar()
+
+    def find_and_add_path(self, start, goal, building_id, parent_node):
+        node_list, edge_list = self.database.get_building_graph(building_id)
+        time, path = self.algorithm.find_path(start, goal, node_list, edge_list)
+        parent_node.add_child(time, path)
+        return path
+
+    def create_tree(self, start_node, goal_node):
+        if self.is_same_building(start_node, goal_node):
+            self.find_and_add_path(start_node, goal_node, start_node.building_id, self.root)
+            return
+
+        if start_node.building_id != "Outdoor":
+            self.add_paths_to_building_entrances(start_node)
+
+        for child in self.root.get_children():
+            start_node = (
+                self.database.get_corresponding_entrance(child.get_last_path_node())
+                if goal_node.building_id == "Outdoor"
+                else child.get_last_path_node()
+            )
+            self.find_and_add_path(start_node, goal_node, "Outdoor", child)
+
+            if goal_node.building_id != "Outdoor":
+                self.connect_to_goal_building(child, goal_node)
+
+    def add_paths_to_building_entrances(self, start_node):
+        entrances, _ = self.database.get_building_entrances(start_node.building_id)
+        for entrance in entrances:
+            self.find_and_add_path(start_node, entrance, start_node.building_id, self.root)
+
+    def connect_to_goal_building(self, child, goal_node):
+        entrances, _ = self.database.get_building_entrances(goal_node.building_id)
+        for entrance in entrances:
+            last_outdoor_node = child.get_last_path_node()
+            indoor_start = self.database.get_corresponding_entrance(last_outdoor_node)
+            self.find_and_add_path(indoor_start, goal_node, goal_node.building_id, child.get_children()[0])
+
     def is_same_building(self, start_node, goal_node):
         return start_node.building_id == goal_node.building_id
-    
-    def create_tree(self, start_node, goal_node):
-        # If same building find the shortest path
-        if self.is_same_building(start_node, goal_node):
-            node_list, edge_list = self.database.get_building_graph(start_node.building_id)
-            algorithm = LocalAStar(start_node, goal_node, node_list, edge_list)
-            time, path = algorithm.find_path()
-            new_node = TreeNode(self.root, time, path)
-            self.root.add_child(new_node)
-            return
-        
-        # If the start node is indoor we find all paths to entrances
-        if start_node.building_id != "Outdoor":
-            node_list, edge_list = self.database.get_building_graph(start_node.building_id)
-            entrance_list, _ = self.database.get_building_entrances(start_node.building_id)
-            for entrance in entrance_list:
-                algorithm = LocalAStar(start_node, entrance, node_list, edge_list)
-                time, path = algorithm.find_path()
-                new_node = TreeNode(self.root, time, path)
-                self.root.add_child(new_node)
-
-            # Get paths from all the children
-            node_list, edge_list = self.database.get_building_graph("Outdoor")
-            for child in self.root.get_children():
-                # If the goal node is outdoor we find the paths and finish      
-                if goal_node.building_id == "Outdoor":         
-                    start_node = child.get_last_path_node()
-                    start_node = self.database.get_corresponding_entrance(start_node)
-                    algorithm = LocalAStar(start_node, goal_node, node_list, edge_list)
-                    time, path = algorithm.find_path()
-                    new_node = TreeNode(child, child.get_time_to_reach_node()+time, child.get_path_to_reach_node()+path)
-                    child.add_child(new_node)
-                    return
-                
-                # Else if the goal node is indoor we find all the paths to the entrance
-                _, entrance_list = self.database.get_building_entrances(goal_node.building_id)
-                for baby_entrance in entrance_list:
-                    start_node = child.get_last_path_node()
-                    algorithm = LocalAStar(start_node, baby_entrance, node_list, edge_list)
-                    time, path = algorithm.find_path()
-                    new_node = TreeNode(child, child.get_time_to_reach_node() + time, child.get_path_to_reach_node() + path)
-                    child.add_child(new_node)
-
-                    # Calculate from entrance to inside building
-                    start_node = new_node.get_last_path_node()
-                    start_node = self.database.get_corresponding_entrance(start_node)
-                    node_list, edge_list = self.database.get_building_graph(goal_node.building_id)
-                    algorithm = LocalAStar(start_node, goal_node, node_list, edge_list)
-                    time, path = algorithm.find_path()
-                    newest_node = TreeNode(new_node, new_node.get_time_to_reach_node()+time, new_node.get_path_to_reach_node()+path )
-                    new_node.add_child(newest_node)
-
 
     def get_path(self):
         leaf_nodes = self.get_leaf_nodes(self.root)
@@ -70,11 +56,4 @@ class FindTotalPath:
     def get_leaf_nodes(self, node):
         if not node.get_children():
             return [node]
-        else:
-            leaf_nodes = []
-            for child in node.get_children():
-                leaf_nodes.extend(self.get_leaf_nodes(child))
-            return leaf_nodes
-
-
-
+        return [leaf for child in node.get_children() for leaf in self.get_leaf_nodes(child)]

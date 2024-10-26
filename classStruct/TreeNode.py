@@ -28,3 +28,6 @@ class TreeNode:
 
     def get_path_to_reach_node(self):
         return self.path_to_reach_node
+    
+    def get_last_path_node(self):
+        return self.path_to_reach_node[-1]

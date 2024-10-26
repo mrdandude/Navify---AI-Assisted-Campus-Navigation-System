@@ -2,28 +2,29 @@ from Node import Node
 from Edge import Edge
 from LocalAStar import LocalAStar  
 
-node1 = Node(0, 0, False, False, "MU")
-node3 = Node(1, 1, False, False, "MU") 
+class Database:
+    def __init__(self, node_dict, edge_dict, indoor_entrance_dict, outdoor_entrance_dict):
+        self.node_dict = node_dict
+        self.edge_dict = edge_dict
+        self.indoor_entrance_dict = indoor_entrance_dict
+        self.outdoor_entrance_dict = outdoor_entrance_dict
 
-node2 = Node(0, 1, False, True, "MU") # Local coordinates
-node4 = Node(0, 0, True, False, "Building") # Global coordinates
+    # Returns nodes and edges for a specific building
+    def get_building_graph(self, building_id):
+        return self.node_dict[building_id], self.edge_dict[building_id]
+    
+    # Returns indoor and outdoor entrances
+    def get_building_entrances(self, building_id):
+        return self.indoor_entrance_dict[building_id], self.outdoor_entrance_dict[building_id]
+    
+    # Get the indoor entrance node from outdoor and vice versa
+    def get_corresponding_entrance(self, node):
+        # If it is an indoor node return the outdoor one and vice verse
+        if node in self.indoor_entrance_dict[node.building_id]: 
+            return self.outdoor_entrance_dict[node.building_id][self.indoor_entrance_dict[node.building_id].index(node)]
+        else:
+            return self.indoor_entrance_dict[node.building_id][self.outdoor_entrance_dict[node.building_id].index(node)]
 
-node5 = Node(1, 1, True, False, "Outdoor")
-node6 = Node(0, 1, True, False, "Outdoor")
-edge1 = Edge(node1, node2, 3)
-edge2 = Edge(node1, node3, 9)
-edge3 = Edge(node2, node3, 5)
-edge4 = Edge(node2, node4, 0)
-edge5 = Edge(node4, node6, 10)
-edge6 = Edge(node5, node6, 1)
+        
 
-
-node_dict = {"MU": [node1, node2, node3], 
-              "Outdoor": [node4, node5, node6]}
-
-edge_dict = {"MU": [edge1, edge2, edge3], 
-              "Outdoor": [edge5, edge6]}
-
-indoor_entrance_dict = {"MU": [node2]}
-
-outdoor_entrance_dict = {"MU": [node4]}
+    

@@ -19,11 +19,11 @@ class TotalPathfinder:
     # Create the nodes that each part of the path will need to go through
     def create_node_sections(self, start_node, goal_node):
         node_sections = [[start_node], [goal_node]]
-        if start_node.building_id != goal_node.building_id:
-            if start_node.building_id != "Outdoor":
+        if (start_node.building_id != goal_node.building_id):
+            if (start_node.use_global_coords == False) and (self.database.is_entrance(start_node) == False):
                 start_indoor_entrances, _ = self.database.get_building_entrances(start_node.building_id)
                 node_sections.insert(1, start_indoor_entrances)
-            if goal_node.building_id != "Outdoor":
+            if  (goal_node.use_global_coords == False) and (self.database.is_entrance(goal_node) == False):
                 goal_indoor_entrances, _ = self.database.get_building_entrances(goal_node.building_id)
                 node_sections.insert(-1, goal_indoor_entrances)
         return node_sections
@@ -34,10 +34,26 @@ class TotalPathfinder:
         if current_depth == len(node_sections) - 1:
             return
         for goal_node in node_sections[current_depth + 1]:
-            start_node = self.database.get_corresponding_entrance(tree_node.get_last_path_node())
-            search_building = "Outdoor" if "Outdoor" in [start_node.building_id, goal_node.building_id] else start_node.building_id
+            start_node = tree_node.get_last_path_node()
+            if start_node.use_global_coords != goal_node.use_global_coords:
+                if self.database.is_entrance(start_node) and self.database.is_entrance(goal_node):
+                    if start_node == self.database.get_corresponding_entrance(goal_node):       
+                        child = TreeNode(0, [start_node, goal_node], depth=current_depth + 1)
+                        tree_node.add_child(child)
+                        self.create_tree(child, node_sections)
+                        return
+                else:     
+                    start_node = self.database.get_corresponding_entrance(start_node)
+                    goal_node = self.database.get_corresponding_entrance(goal_node)
+
+            search_building = "Outdoor" if "Outdoor" in [start_node.building_id, goal_node.building_id] else start_node.building_id         
             node_list, edge_list = self.database.get_building_graph(search_building)
             time, path = self.algorithm.find_path(start_node, goal_node, node_list, edge_list)
+            if path!= None:
+                if (len(path) > 1) and self.database.is_entrance(path[0]) and (path[0].use_global_coords != node_sections[0][0].use_global_coords) and path[0] == self.database.get_corresponding_entrance(node_sections[0][0]):
+                    path.insert(0, self.database.get_corresponding_entrance(path[0]))     
+                if len(path) > 1 and self.database.is_entrance(path[-1]) and (path[-1].use_global_coords != node_sections[-1][0].use_global_coords) and path[-1] == self.database.get_corresponding_entrance(node_sections[-1][0]):
+                    path.append(self.database.get_corresponding_entrance(path[-1]))
             child = TreeNode(tree_node.get_time_to_reach_node() + time, tree_node.get_path_to_reach_node() + path, depth=current_depth + 1)
             tree_node.add_child(child)
             self.create_tree(child, node_sections)

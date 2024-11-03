@@ -18,6 +18,8 @@ class Database:
     # Get the indoor entrance node from outdoor and vice versa
     def get_corresponding_entrance(self, node):
         # If it is an indoor node return the outdoor one and vice verse
+        if self.is_entrance(node) == False:
+            return node
         if node in self.indoor_entrance_dict[node.building_id]: 
             return self.outdoor_entrance_dict[node.building_id][self.indoor_entrance_dict[node.building_id].index(node)]
         elif node in self.outdoor_entrance_dict[node.building_id]:
@@ -25,6 +27,12 @@ class Database:
         else:
             return node
 
-        
+    def is_entrance(self, node):    
+        if node.building_id not in self.indoor_entrance_dict:
+            return False
+        if (node in self.indoor_entrance_dict[node.building_id]) or (node in self.outdoor_entrance_dict[node.building_id]):   
+            return True
+        else: 
+            return False
 
     

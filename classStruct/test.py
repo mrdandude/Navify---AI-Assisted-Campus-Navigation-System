@@ -28,6 +28,12 @@ outdoor_entrance_dict = {"MU": [node4]}
 data = Database(node_dict, edge_dict, indoor_entrance_dict, outdoor_entrance_dict)
 algorithm = TotalPathfinder(data)
 
+print("Node 1:", node1)
+print("Node 2:", node2)
+print("Node 3:", node3)
+print("Node 4:", node4)
+print("Node 5:", node5)
+print("Node 6:", node6)
 print(algorithm.find_shortest_path(node1, node6))
 
 

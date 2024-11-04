@@ -1,7 +1,7 @@
-from global_pathfinder import TotalPathfinder
-from graph import Node, Edge
-from database import Database
-from local_pathfinder import AStar
+from Code.code.Pathfinding.global_pathfinder import TotalPathfinder
+from Code.code.Pathfinding.graph import Node, Edge
+from Code.code.Pathfinding.database import Database
+from Code.code.Pathfinding.local_pathfinder import AStar
 
 node1 = Node(0, 0, False, "MU")
 node3 = Node(1, 1, False, "MU") 

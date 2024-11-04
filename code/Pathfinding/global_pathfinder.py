@@ -1,5 +1,5 @@
-from local_pathfinder import AStar
-from database import Database
+from Code.code.Pathfinding.local_pathfinder import AStar
+from Code.code.Pathfinding.database import Database
 
 # TotalPathfinder is a class that finds the shortest path through different buildings linked
 class TotalPathfinder:

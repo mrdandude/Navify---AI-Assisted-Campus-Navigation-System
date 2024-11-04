@@ -71,14 +71,6 @@ eigenvalues, eigenvectors = np.linalg.eig(adjacency_matrix)
 # Find the eigenvector corresponding to the largest eigenvalue (steady-state vector)
 dominant_eigenvector = eigenvectors[:, np.argmax(eigenvalues)]
 
-# Scale the dominant eigenvector so that the known index matches the known value
-x_known_value = 10000  # Known value for the variable x[known_index]
-known_index = 2        # Index of the known value in x
+np.savetxt('data/eigenvector.txt', dominant_eigenvector)  # Save as a .txt file
 
-# Normalize the dominant eigenvector to have the known value at known_index
-scaling_factor = x_known_value / dominant_eigenvector[known_index]
-scaled_flow_distribution = np.real(dominant_eigenvector * scaling_factor)  # Take real part if complex
-
-# Print the flow distribution vector
-print("Flow distribution vector using eigenvector method:")
-print(scaled_flow_distribution)
+print(dominant_eigenvector)

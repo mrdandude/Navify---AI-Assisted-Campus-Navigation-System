@@ -1,56 +1,58 @@
 import pandas as pd
-import numpy as np
+import seaborn as sns
 import matplotlib.pyplot as plt
-from scipy.signal import savgol_filter
-import os
 
-# Load the data from the Excel file, including both time and value columns
-df = pd.read_excel(
-    'Code/data/bikeData.xlsx',
-    usecols="A,D",
-    skiprows=3,
-    nrows=2881,
-    header=None
+# Load and clean the data
+data = pd.read_csv(
+    "data/originalBikeData.csv",
+    skiprows=2,
+    header=None,
+    names=["Date", "Time", "Count"]
 )
-df.columns = ["Time", "Value"]  # Name the columns for easier reference
+data.dropna(inplace=True)
+data['Datetime'] = pd.to_datetime(data['Date'] + ' ' + data['Time'], errors='coerce')
+data.dropna(subset=['Datetime'], inplace=True)
+data['Count'] = pd.to_numeric(data['Count'], errors='coerce')
+data.dropna(subset=['Count'], inplace=True)
+data['Weekday'] = data['Datetime'].dt.day_name()
+data['Time'] = data['Datetime'].dt.time
 
-# Convert values to a numpy array for smoothing
-data_array = df["Value"].to_numpy()
+# Calculate average counts by weekday and time
+weekday_time_avg = data.groupby(['Weekday', 'Time'])['Count'].mean().reset_index()
+pivoted_avg = weekday_time_avg.pivot(index='Time', columns='Weekday', values='Count')
 
-# Define the window length and polynomial order
-window_length = 51  # Adjust this to control the smoothing level (must be an odd number)
-poly_order = 3      # Adjust to control the fitting of the local polynomial
+# Convert the Time index to string format for plotting
+pivoted_avg.index = pivoted_avg.index.astype(str)
 
-# Apply the Savitzky-Golay filter for smoothing
-smoothed_data = savgol_filter(data_array, window_length=window_length, polyorder=poly_order)
+# Define weekdays and set time labels every 4 hours
+weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+# Assuming data is recorded every 15 minutes, 16 intervals = 4 hours
+four_hour_labels = pivoted_avg.index[::16]  # Adjust based on your data frequency
 
-# Ensure no negative values
-smoothed_data = np.maximum(smoothed_data, 0)  # Set any negative values to zero
+# Adjusted figure size for a smaller display (e.g., 12x8 inches)
+fig, axes = plt.subplots(3, 3, figsize=(12, 8), sharex=True, sharey=True)
+fig.suptitle("Average Counts by Time for Each Weekday", fontsize=16, weight='bold')
 
-# Plot the original and smoothed data
-plt.figure(figsize=(12, 6))
-plt.plot(data_array, label='Original Data', alpha=0.6)
-plt.plot(smoothed_data, label='Smoothed Data (Positive Only)', color='red')
-plt.xlabel('Sample Index')
-plt.ylabel('Value')
-plt.legend()
-plt.title('Original vs Smoothed Data (No Negative Values)')
+# Plot each weekday in a 3x3 layout, leaving the last two subplots empty
+for i, (ax, weekday) in enumerate(zip(axes.flat, weekdays)):
+    if weekday in pivoted_avg.columns:
+        sns.lineplot(x=pivoted_avg.index, y=pivoted_avg[weekday], ax=ax)
+        ax.set_title(weekday, fontsize=10, weight='bold')
+        ax.set_ylabel("Avg Count", fontsize=8)
+        ax.set_xticks(four_hour_labels)
+        ax.set_xticklabels(four_hour_labels, rotation=45, ha='right', fontsize=8)
+    
+    # Force x-label and ticks for the 5th, 6th, and 7th plots
+    if i in [4, 5, 6]:  # 5th, 6th, and 7th plots
+        ax.set_xlabel("Time", fontsize=10)
+
+# Turn off the 8th and 9th subplots as they're unused
+axes[2, 1].axis('off')
+axes[2, 2].axis('off')
+
+plt.tight_layout(rect=[0, 0.03, 1, 0.95])
 plt.show()
 
-# Define the filename for the CSV
-csv_filename = 'Code/data/dailyBikeData.csv'
-
-# Check if the CSV file already exists
-if not os.path.isfile(csv_filename):
-    # Create a DataFrame with time and smoothed data
-    smoothed_df = pd.DataFrame({
-        "Time": df["Time"],
-        "BikeCount": smoothed_data
-    })
-
-    # Save the DataFrame to CSV
-    smoothed_df.to_csv(csv_filename, index=False)
-    output = "CSV file created successfully."
-else:
-    output = "CSV file already exists."
-
+# Export the processed data to a new CSV file
+output_csv_path = "data/processedBikeData.csv"
+pivoted_avg.to_csv(output_csv_path)

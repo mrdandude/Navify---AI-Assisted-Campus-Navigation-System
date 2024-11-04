@@ -1,5 +1,5 @@
-from Code.code.Pathfinding.local_pathfinder import AStar
-from Code.code.Pathfinding.database import Database
+from local_pathfinder import AStar
+from database import Database
 
 # TotalPathfinder is a class that finds the shortest path through different buildings linked
 class TotalPathfinder:
@@ -42,11 +42,18 @@ class TotalPathfinder:
                         tree_node.add_child(child)
                         self.create_tree(child, node_sections)
                         return
-                else:     
+                    if start_node.use_global_coords == False:
+                        start_node = self.database.get_corresponding_entrance(start_node) 
+                    elif goal_node.use_global_coords == False:
+                        goal_node = self.database.get_corresponding_entrance(goal_node)
+                else:       
                     start_node = self.database.get_corresponding_entrance(start_node)
                     goal_node = self.database.get_corresponding_entrance(goal_node)
+            elif self.database.is_entrance(start_node) and self.database.is_entrance(goal_node) and start_node.use_global_coords == False:
+                start_node = self.database.get_corresponding_entrance(start_node)
+                goal_node = self.database.get_corresponding_entrance(goal_node)
 
-            search_building = "Outdoor" if "Outdoor" in [start_node.building_id, goal_node.building_id] else start_node.building_id         
+            search_building = "Outdoor" if (start_node.use_global_coords or goal_node.use_global_coords) else start_node.building_id
             node_list, edge_list = self.database.get_building_graph(search_building)
             time, path = self.algorithm.find_path(start_node, goal_node, node_list, edge_list)
             if path!= None:

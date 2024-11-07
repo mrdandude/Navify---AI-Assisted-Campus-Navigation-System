@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 from datetime import datetime
 
-class FlowCalculator:
+class flowDataRetriever:
     def __init__(self):
         # Load the eigenvector as complex numbers
         self.eigenvector = np.loadtxt('data/eigenvector.txt', dtype=complex)
@@ -14,9 +14,9 @@ class FlowCalculator:
         self.flows_df['Time'] = pd.to_datetime(self.flows_df['Time'], format='%H:%M:%S').dt.time
 
     # Input can be made like: query_datetime = datetime.strptime("2023-11-06 08:00:00", "%Y-%m-%d %H:%M:%S")
-    def calculate_flow(self, query_datetime):
-        # Convert query_datetime to datetime if it's not already
-        query_datetime = pd.to_datetime(query_datetime)
+    def get_traffic_data(self, query_datetime):
+        # Get the current datetime
+        query_datetime = pd.to_datetime(datetime.now())
         
         # Extract the day name and time from query_datetime
         day_name = query_datetime.strftime('%A')  # Get the weekday (e.g., 'Sunday')

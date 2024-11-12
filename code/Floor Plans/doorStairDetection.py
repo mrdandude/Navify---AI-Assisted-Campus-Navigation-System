@@ -6,7 +6,7 @@ from collections import deque
 import time
 
 # File paths for the uploaded images
-floorplan_image_path = "code/Floor Plans/DeathStarFirstFloor.png"
+floorplan_image_path = "data/floor_plans/MUFirstFloor.png"
 
 def load_image(file_path):
     """

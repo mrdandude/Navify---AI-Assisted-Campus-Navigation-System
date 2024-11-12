@@ -6,7 +6,7 @@ from collections import deque
 import time
 
 # File paths for the uploaded images
-floorplan_image_path = "code/Floor Plans/GeidtHall.png"
+floorplan_image_path = "code/Floor Plans/DeathStarFirstFloor.png"
 
 def load_image(file_path):
     """
@@ -80,39 +80,6 @@ def remove_one_pixel_wide_lines(binary_image):
     
     return cleaned_image
 
-
-def remove_isolated_pixels(binary_image):
-    """
-    Removes isolated 1s from a binary image. An isolated 1 is a pixel with value 1
-    that is surrounded by eight 0s.
-    
-    Args:
-        binary_image (numpy.ndarray): Input binary image with pixels as 0 or 255.
-        
-    Returns:
-        numpy.ndarray: Binary image with isolated 1s removed.
-    """
-    # Convert binary image to 0 and 1
-    binary = (binary_image > 0).astype(np.uint8)
-
-    # Define a 3x3 kernel with ones, excluding the center
-    kernel = np.array([[1, 1, 1],
-                       [1, 0, 1],
-                       [1, 1, 1]], dtype=np.uint8)
-
-    # Use filter2D to count the number of 1s surrounding each pixel
-    neighbor_count = cv2.filter2D(binary, -1, kernel)
-
-    # Identify isolated pixels: pixels that are 1 and have zero neighbors
-    isolated = (binary == 1) & (neighbor_count == 0)
-
-    # Remove isolated pixels by setting them to 0
-    binary[isolated] = 0
-
-    # Convert back to 0 and 255
-    cleaned = binary * 255
-
-    return cleaned
 
 def remove_small_connected_components(binary_image, max_group_size=3):
     """
@@ -293,7 +260,7 @@ def main():
     
     # Convert to binary image
     binary_image = convert_to_binary_matrix(image)
-    
+    plot_image(binary_image,"removed thin")
     # Remove 1-pixel wide lines from the binary image
     cleaned_image = remove_one_pixel_wide_lines(binary_image)
     plot_image(cleaned_image,"removed thin")

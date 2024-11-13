@@ -17,8 +17,6 @@ class AStar:
         for edge in edges:
             if edge.node1 == node:
                 neighbors.append((edge.node2, edge))
-            elif edge.node2 == node:
-                neighbors.append((edge.node1, edge))
         return neighbors
 
     def _reconstruct_path(self, current_node):
@@ -34,8 +32,7 @@ class AStar:
         if not node.use_global_coords:
             return math.sqrt((node.x - goal_node.x) ** 2 + (node.y - goal_node.y) ** 2)
         
-        return math.sqrt((node.x - goal_node.x) ** 2 + (node.y - goal_node.y) ** 2)
-        # Else if using global coordinates, calculate distance using the Haversine formula (Just comment above line)
+        # Else if using global coordinates, calculate distance using the Haversine formula
         lon1_rad = math.radians(node.x)
         lat1_rad = math.radians(node.y)
         lon2_rad = math.radians(goal_node.x)

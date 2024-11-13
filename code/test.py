@@ -72,14 +72,17 @@ algorithm = TotalPathfinder(data)
 
 data = DatabaseInitiator()
 database = data.get_database()
+
 alg = TotalPathfinder(database)
 
 
+
 print("finding path")
-#print(database.edge_dict["Outdoor"][1])
 nodeA = database.node_dict["Outdoor"][random.randint(0,1000)]
 nodeB = database.node_dict["Outdoor"][random.randint(0,1000)]
-print(alg.find_shortest_path(nodeA, nodeB))
+path = alg.find_shortest_path(nodeA, nodeB)
+print(path[1])
+database.plot_outdoor(path_nodes=path[1], show_incrementally=False)
 
 
 

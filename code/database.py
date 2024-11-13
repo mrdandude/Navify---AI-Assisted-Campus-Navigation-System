@@ -1,4 +1,5 @@
 import math
+import matplotlib.pyplot as plt
 
 class Database:
     def __init__(self, node_dict, edge_dict, indoor_entrance_dict, outdoor_entrance_dict):
@@ -109,3 +110,48 @@ class Database:
             result.append(inside_edges)
 
         return result
+    
+    def plot_outdoor(self, step_delay=0.00001, show_incrementally=True, path_nodes=None):
+        """
+        Plot the largest connected component of the outdoor section and highlight a specified path.
+
+        Parameters:
+        - step_delay (float): Delay in seconds between plotting steps (for iterative visualization).
+        - show_incrementally (bool): Whether to show the plot incrementally.
+        - path_nodes (list): A list of nodes to be highlighted in green (representing the shortest path).
+        """
+        outdoor_nodes = self.node_dict['Outdoor']
+        outdoor_edges = self.edge_dict['Outdoor']
+        path_nodes = set(path_nodes or [])
+
+        # Initialize the plot
+        plt.figure(figsize=(12, 8))
+        plt.title("Largest Connected Component of Outdoor Section with Shortest Path Highlighted")
+        plt.xlabel("Longitude")
+        plt.ylabel("Latitude")
+
+        # Extract node coordinates
+        node_x = [node.x for node in outdoor_nodes]
+        node_y = [node.y for node in outdoor_nodes]
+
+        # Plot all nodes
+        plt.scatter(node_x, node_y, s=10, color='blue', label='Nodes')
+
+        # Highlight the nodes in the shortest path (green)
+        path_x = [node.x for node in outdoor_nodes if node in path_nodes]
+        path_y = [node.y for node in outdoor_nodes if node in path_nodes]
+        plt.scatter(path_x, path_y, s=50, color='green', label='Shortest Path Nodes')
+
+        # Iteratively plot the edges
+        for edge in outdoor_edges:
+            node1 = edge.node1
+            node2 = edge.node2
+            plt.plot([node1.x, node2.x], [node1.y, node2.y], color='gray', linewidth=0.5)
+
+            if show_incrementally:
+                plt.pause(step_delay)
+
+        # Display the plot
+        plt.legend()
+        plt.grid()
+        plt.show()

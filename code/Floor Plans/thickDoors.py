@@ -6,7 +6,7 @@ import os
 import pickle
 
 # File paths for the uploaded images and detections
-floorplan_image_path = "code/Floor Plans/DeathStarFirstFloor.png"
+floorplan_image_path = "Code/code/Floor Plans/DeathStarFirstFloor.png"
 detections_file_path = "detections.pkl"  # File to save/load detections
 
 def load_image(file_path):
@@ -416,7 +416,7 @@ def main():
         cv2.rectangle(filtered_detections_image, pt, bottom_right, (0, 255, 0), 2)  # Green rectangles
 
     # Plot the filtered detections
-    plot_color_image(filtered_detections_image, "Filtered Detections (After Removing Right-Angle Corners)")
+    plot_color_image(filtered_detections_image, "Door detection")
 
     end_time = time.time()
     print("Processing time:", end_time - start_time, "seconds")

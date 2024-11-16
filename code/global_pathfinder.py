@@ -21,11 +21,11 @@ class TotalPathfinder:
         node_sections = [[start_node], [goal_node]]
         if (start_node.building_id != goal_node.building_id):
             if (start_node.use_global_coords == False) and (self.database.is_entrance(start_node) == False):
-                start_indoor_entrances, _ = self.database.get_building_entrances(start_node.building_id)
-                node_sections.insert(1, start_indoor_entrances)
+                indoor_entrances, _ = self.database.get_building_entrances(start_node.building_id)
+                node_sections.insert(1, indoor_entrances)
             if  (goal_node.use_global_coords == False) and (self.database.is_entrance(goal_node) == False):
-                goal_indoor_entrances, _ = self.database.get_building_entrances(goal_node.building_id)
-                node_sections.insert(-1, goal_indoor_entrances)
+                indoor_entrances, _ = self.database.get_building_entrances(goal_node.building_id)
+                node_sections.insert(-1, indoor_entrances)
         return node_sections
         
     # Recursively build the tree
@@ -35,6 +35,7 @@ class TotalPathfinder:
             return
         for goal_node in node_sections[current_depth + 1]:
             start_node = tree_node.get_last_path_node()
+            # Adjust start_node and goal_node if they have different coordinate systems
             if start_node.use_global_coords != goal_node.use_global_coords:
                 if self.database.is_entrance(start_node) and self.database.is_entrance(goal_node):
                     if start_node == self.database.get_corresponding_entrance(goal_node):       
@@ -42,21 +43,22 @@ class TotalPathfinder:
                         tree_node.add_child(child)
                         self.create_tree(child, node_sections)
                         return
-                    if start_node.use_global_coords == False:
+                    if not start_node.use_global_coords:
                         start_node = self.database.get_corresponding_entrance(start_node) 
-                    elif goal_node.use_global_coords == False:
+                    elif not goal_node.use_global_coords:
                         goal_node = self.database.get_corresponding_entrance(goal_node)
                 else:       
                     start_node = self.database.get_corresponding_entrance(start_node)
                     goal_node = self.database.get_corresponding_entrance(goal_node)
-            elif self.database.is_entrance(start_node) and self.database.is_entrance(goal_node) and start_node.use_global_coords == False:
+            elif self.database.is_entrance(start_node) and self.database.is_entrance(goal_node) and not start_node.use_global_coords:
                 start_node = self.database.get_corresponding_entrance(start_node)
                 goal_node = self.database.get_corresponding_entrance(goal_node)
 
             search_building = "Outdoor" if (start_node.use_global_coords or goal_node.use_global_coords) else start_node.building_id
-            node_list, edge_list = self.database.get_building_graph(search_building)
-            time, path = self.algorithm.find_path(start_node, goal_node, node_list, edge_list)
-            if path!= None:
+            adjacency_list = self.database.get_building_adjacency_list(search_building)
+            time, path = self.algorithm.find_path(start_node, goal_node, adjacency_list)
+            if path is not None:
+                # Handle entrance nodes at the start and end of the path
                 if (len(path) > 1) and self.database.is_entrance(path[0]) and (path[0].use_global_coords != node_sections[0][0].use_global_coords) and path[0] == self.database.get_corresponding_entrance(node_sections[0][0]):
                     path.insert(0, self.database.get_corresponding_entrance(path[0]))     
                 if len(path) > 1 and self.database.is_entrance(path[-1]) and (path[-1].use_global_coords != node_sections[-1][0].use_global_coords) and path[-1] == self.database.get_corresponding_entrance(node_sections[-1][0]):
@@ -65,7 +67,7 @@ class TotalPathfinder:
             tree_node.add_child(child)
             self.create_tree(child, node_sections)
 
-    # Get a list of all the paths
+    # Get a list of all the leaf nodes (paths)
     def get_leaf_nodes(self, node):
         if not node.get_children():
             return [node]
@@ -74,14 +76,12 @@ class TotalPathfinder:
 # Helper class to find the total path
 class TreeNode:
     def __init__(self, time_to_reach_node=0.0, path_to_reach_node=None, depth=0, init_node=None):
-        self.children = None  # Set to None to explicitly indicate no children initially
+        self.children = None
         self.time_to_reach_node = time_to_reach_node
         self.path_to_reach_node = path_to_reach_node if path_to_reach_node is not None else []
         self.depth = depth
-        if init_node != None:
-            self.last_path_node = init_node
+        self.last_path_node = init_node if init_node is not None else (self.path_to_reach_node[-1] if self.path_to_reach_node else None)
         
-
     def add_child(self, child):
         if self.children is None:
             self.children = []
@@ -89,7 +89,7 @@ class TreeNode:
         return None
 
     def __str__(self):
-        return f"TreeNode with time to reach node: {self.time_to_reach_node}, Path length: {len(self.path_from_previous)}"
+        return f"TreeNode with time to reach node: {self.time_to_reach_node}, Path length: {len(self.path_to_reach_node)}"
 
     def get_children(self):
         return self.children if self.children is not None else []
@@ -101,6 +101,6 @@ class TreeNode:
         return self.path_to_reach_node
     
     def get_last_path_node(self):
-        if len(self.path_to_reach_node) == 0:
-            return self.last_path_node
-        return self.path_to_reach_node[-1]
+        if self.path_to_reach_node:
+            return self.path_to_reach_node[-1]
+        return self.last_path_node

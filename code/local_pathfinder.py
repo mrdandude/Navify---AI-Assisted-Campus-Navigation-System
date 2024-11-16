@@ -12,12 +12,9 @@ class AStar:
         self.g_scores = {}  # Dictionary to store g-scores for each node
         self.f_scores = {}  # Dictionary to store f-scores for each node
 
-    def _get_neighbors(self, node, edges):
-        neighbors = []
-        for edge in edges:
-            if edge.node1 == node:
-                neighbors.append((edge.node2, edge))
-        return neighbors
+    def _get_neighbors(self, node, adjacency_list):
+        # Return neighbors from the adjacency list
+        return adjacency_list.get(node, [])
 
     def _reconstruct_path(self, current_node):
         path = [current_node]
@@ -48,7 +45,7 @@ class AStar:
         # Update f_score using g_score and heuristic
         self.f_scores[node] = self.g_scores[node] + self.heuristic(node, goal_node)
 
-    def find_path(self, start_node, goal_node, nodes, edges):
+    def find_path(self, start_node, goal_node, adjacency_list):
         # Initialize the open set with the start node
         self.open_set = []
         self.counter = 0
@@ -57,8 +54,8 @@ class AStar:
         # Clear previous runs' data
         self.closed_set = set()
         self.came_from = {}
-        self.g_scores = {node: float('inf') for node in nodes}
-        self.f_scores = {node: float('inf') for node in nodes}
+        self.g_scores = {}
+        self.f_scores = {}
 
         # Set g_score and f_score for the start node
         self.g_scores[start_node] = 0.0
@@ -77,13 +74,13 @@ class AStar:
 
             self.closed_set.add(current_node)
 
-            for neighbor, edge in self._get_neighbors(current_node, edges):
+            for neighbor, edge in self._get_neighbors(current_node, adjacency_list):
                 if neighbor in self.closed_set:
                     continue
 
                 tentative_g_score = self.g_scores[current_node] + edge.get_weight()
 
-                if tentative_g_score < self.g_scores[neighbor]:
+                if tentative_g_score < self.g_scores.get(neighbor, float('inf')):
                     self.came_from[neighbor] = current_node
                     self.g_scores[neighbor] = tentative_g_score
                     self.update_cost(neighbor, goal_node)

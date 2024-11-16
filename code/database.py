@@ -2,15 +2,15 @@ import math
 import matplotlib.pyplot as plt
 
 class Database:
-    def __init__(self, node_dict, edge_dict, indoor_entrance_dict, outdoor_entrance_dict):
-        self.node_dict = node_dict
-        self.edge_dict = edge_dict
+    def __init__(self, adjacency_dict, indoor_entrance_dict, outdoor_entrance_dict, corresponding_node):
+        self.adjacency_dict = adjacency_dict
         self.indoor_entrance_dict = indoor_entrance_dict
         self.outdoor_entrance_dict = outdoor_entrance_dict
+        self.corresponding_node = corresponding_node
 
-    # Returns nodes and edges for a specific building
-    def get_building_graph(self, building_id):
-        return self.node_dict.get(building_id, []), self.edge_dict.get(building_id, [])
+    # Returns adjacency list for a specific building
+    def get_building_adjacency_list(self, building_id):
+        return self.adjacency_dict.get(building_id, {})
 
     # Returns indoor and outdoor entrances
     def get_building_entrances(self, building_id):
@@ -20,22 +20,12 @@ class Database:
 
     # Get the indoor entrance node from outdoor and vice versa
     def get_corresponding_entrance(self, node):
-        # If it is an indoor node return the outdoor one and vice versa
-        if not self.is_entrance(node):
-            return node
-        building_id = node.building_id
-        if node in self.indoor_entrance_dict.get(building_id, []):
-            index = self.indoor_entrance_dict[building_id].index(node)
-            return self.outdoor_entrance_dict[building_id][index]
-        elif node in self.outdoor_entrance_dict.get(building_id, []):
-            index = self.outdoor_entrance_dict[building_id].index(node)
-            return self.indoor_entrance_dict[building_id][index]
-        else:
-            return node
+        # Return the corresponding node from self.corresponding_node
+        return self.corresponding_node.get(node, node)
 
     def is_entrance(self, node):
         building_id = node.building_id
-        if building_id not in self.indoor_entrance_dict:
+        if building_id not in self.indoor_entrance_dict and building_id not in self.outdoor_entrance_dict:
             return False
         return node in self.indoor_entrance_dict.get(building_id, []) or node in self.outdoor_entrance_dict.get(building_id, [])
 
@@ -52,9 +42,11 @@ class Database:
         Returns:
             List[List[Edge]]: A list where each element is a list of Edge instances within the corresponding polygon.
         """
-        outdoor_nodes = self.node_dict["Outdoor"]
-        outdoor_edges = self.edge_dict["Outdoor"]
+        outdoor_adjacency = self.adjacency_dict.get("Outdoor", {})
         result = []
+
+        # Extract all nodes from the 'Outdoor' adjacency list
+        outdoor_nodes = list(outdoor_adjacency.keys())
 
         for polygon_index, polygon_coords in enumerate(polygons):
             if not polygon_coords:
@@ -102,15 +94,16 @@ class Database:
                     nodes_inside_set.add(node)
 
             # Collect edges where both nodes are inside the polygon
-            inside_edges = []
-            for edge in outdoor_edges:
-                if edge.node1 in nodes_inside_set and edge.node2 in nodes_inside_set:
-                    inside_edges.append(edge)
+            inside_edges = set()
+            for node in nodes_inside_set:
+                for neighbor, edge in outdoor_adjacency.get(node, []):
+                    if neighbor in nodes_inside_set:
+                        inside_edges.add(edge)
 
-            result.append(inside_edges)
+            result.append(list(inside_edges))
 
         return result
-    
+
     def plot_outdoor(self, step_delay=0.00001, show_incrementally=True, path_nodes=None):
         """
         Plot the largest connected component of the outdoor section and highlight a specified path.
@@ -120,8 +113,7 @@ class Database:
         - show_incrementally (bool): Whether to show the plot incrementally.
         - path_nodes (list): A list of nodes to be highlighted in green (representing the shortest path).
         """
-        outdoor_nodes = self.node_dict['Outdoor']
-        outdoor_edges = self.edge_dict['Outdoor']
+        outdoor_adjacency = self.adjacency_dict.get('Outdoor', {})
         path_nodes = set(path_nodes or [])
 
         # Initialize the plot
@@ -131,25 +123,34 @@ class Database:
         plt.ylabel("Latitude")
 
         # Extract node coordinates
-        node_x = [node.x for node in outdoor_nodes]
-        node_y = [node.y for node in outdoor_nodes]
+        nodes = list(outdoor_adjacency.keys())
+        node_x = [node.x for node in nodes]
+        node_y = [node.y for node in nodes]
 
         # Plot all nodes
         plt.scatter(node_x, node_y, s=10, color='blue', label='Nodes')
 
         # Highlight the nodes in the shortest path (green)
-        path_x = [node.x for node in outdoor_nodes if node in path_nodes]
-        path_y = [node.y for node in outdoor_nodes if node in path_nodes]
+        path_x = [node.x for node in nodes if node in path_nodes]
+        path_y = [node.y for node in nodes if node in path_nodes]
         plt.scatter(path_x, path_y, s=50, color='green', label='Shortest Path Nodes')
 
-        # Iteratively plot the edges
-        for edge in outdoor_edges:
-            node1 = edge.node1
-            node2 = edge.node2
-            plt.plot([node1.x, node2.x], [node1.y, node2.y], color='gray', linewidth=0.5)
+        # Keep track of plotted edges to avoid duplicates
+        plotted_edges = set()
 
-            if show_incrementally:
-                plt.pause(step_delay)
+        # Iteratively plot the edges
+        for node in outdoor_adjacency:
+            for neighbor, edge in outdoor_adjacency[node]:
+                # Create a unique identifier for the edge to prevent duplicates
+                edge_id = frozenset([node, neighbor])
+                if edge_id in plotted_edges:
+                    continue
+                plotted_edges.add(edge_id)
+
+                plt.plot([node.x, neighbor.x], [node.y, neighbor.y], color='gray', linewidth=0.5)
+
+                if show_incrementally:
+                    plt.pause(step_delay)
 
         # Display the plot
         plt.legend()

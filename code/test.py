@@ -4,6 +4,7 @@ from database import Database
 from local_pathfinder import AStar
 from databaseLoader import DatabaseInitiator
 import random
+import time
 
 node1 = Node(0, 0, False, "MU")
 node3 = Node(1, 1, False, "MU") 
@@ -46,8 +47,16 @@ indoor_entrance_dict = {"MU": [node2],
 outdoor_entrance_dict = {"MU": [node4],
                          "Death Star": [node5]}
 
-data = Database(node_dict, edge_dict, indoor_entrance_dict, outdoor_entrance_dict)
-algorithm = TotalPathfinder(data)
+adjlist = {node1: [(node3, edge2), (node2, edge1)],
+           node2: [(node1, edge1a), (node3, edge3)],
+           node3: [(node1, edge2a), (node2, edge3a)],
+           }
+
+#algorithm = AStar()
+
+#print(algorithm.find_path(node1, node3, adjlist))
+#data = Database(node_dict, edge_dict, indoor_entrance_dict, outdoor_entrance_dict)
+#algorithm = TotalPathfinder(data)
 
 # print("Node 1:", node1)
 # print("Node 2:", node2)
@@ -64,25 +73,19 @@ algorithm = TotalPathfinder(data)
     #for j in range(len(nodes)):
         #print(algorithm.find_shortest_path(nodes[i], nodes[j]))
 
-
-
-
-
-
-
 data = DatabaseInitiator()
 database = data.get_database()
+total_alg = TotalPathfinder(database)
 
-alg = TotalPathfinder(database)
+start_node = random.choice(list(database.adjacency_dict["Outdoor"].keys()))
+goal_node = random.choice(list(database.adjacency_dict["Outdoor"].keys()))
 
+start = time.time()
+t, path = total_alg.find_shortest_path(start_node, goal_node)
+print(time.time()- start)
 
+print(t, path)
 
-print("finding path")
-nodeA = database.node_dict["Outdoor"][random.randint(0,1000)]
-nodeB = database.node_dict["Outdoor"][random.randint(0,1000)]
-path = alg.find_shortest_path(nodeA, nodeB)
-print(path[1])
-database.plot_outdoor(path_nodes=path[1], show_incrementally=False)
 
 
 

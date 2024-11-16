@@ -1,21 +1,24 @@
 import xml.etree.ElementTree as ET
 import math
-import os
-import matplotlib.pyplot as plt
 from database import Database
 from graph import Node, Edge
 
 class DatabaseInitiator:
     def __init__(self):
-        self.nodes_path = 'Code/data/nodes.osm'
-        self.edges_path = 'Code/data/ways.osm'
+        self.nodes_path = 'data/nodes.osm'
+        self.edges_path = 'data/ways.osm'
 
-        # Load nodes and edges
-        self.nodes, self.entrance_nodes = self.parse_nodes(self.nodes_path)
-        self.edges = self.parse_edges(self.edges_path, self.nodes)
+        # Load nodes
+        self.nodes, self.outdoor_entrance_dict = self.parse_nodes(self.nodes_path)
+
+        # Load edges and create adjacency list
+        self.adjacency_list = self.parse_edges(self.edges_path, self.nodes)
 
         # Keep only the largest connected component
-        self.nodes, self.edges = self.filter_largest_component(self.nodes, self.edges)
+        self.adjacency_list = self.filter_largest_component(self.adjacency_list)
+
+        # Create corresponding nodes mapping (nodes mapped to None)
+        self.corresponding_node = self.create_corresponding_nodes(self.outdoor_entrance_dict)
 
         # Create the database
         self.database = self.create_database()
@@ -32,7 +35,8 @@ class DatabaseInitiator:
         lon2 = math.radians(node2.x)
         delta_lat = lat2 - lat1
         delta_lon = lon2 - lon1
-        a = math.sin(delta_lat / 2) ** 2 + math.cos(lat1) * math.cos(lat2) * math.sin(delta_lon / 2) ** 2
+        a = math.sin(delta_lat / 2) ** 2 + \
+            math.cos(lat1) * math.cos(lat2) * math.sin(delta_lon / 2) ** 2
         c = 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
         distance = R * c
         walking_speed = 1.4  # Average walking speed in m/s
@@ -42,7 +46,7 @@ class DatabaseInitiator:
         tree = ET.parse(filename)
         root = tree.getroot()
         nodes = {}
-        entrance_nodes = {}
+        outdoor_entrance_dict = {}
 
         for node_elem in root.findall('node'):
             node_id = int(node_elem.get('id'))
@@ -51,51 +55,43 @@ class DatabaseInitiator:
 
             tags = {tag_elem.get('k'): tag_elem.get('v') for tag_elem in node_elem.findall('tag')}
             building_id = tags.get('building', 'Outdoor')
-            use_global_coords = True
 
+            # Determine if the node uses global coordinates
+            use_global_coords = (building_id == 'Outdoor')
+
+            # Create the node
             node = Node(x=lon, y=lat, use_global_coords=use_global_coords, building_id=building_id)
-            if 'entrance' in tags and tags['entrance'] == 'yes':
-                entrance_nodes.setdefault(building_id, []).append(node)
 
+            # Add node to the nodes dictionary
             nodes[node_id] = node
 
-        return nodes, entrance_nodes
+            # For nodes that are part of a building, include them in outdoor_entrance_dict
+            if building_id != 'Outdoor':
+                outdoor_entrance_dict.setdefault(building_id, []).append(node)
+
+        return nodes, outdoor_entrance_dict
 
     def parse_edges(self, filename, nodes):
         tree = ET.parse(filename)
         root = tree.getroot()
-        edges = []
+        adjacency_list = {}  # 'Outdoor' adjacency list
 
         for way_elem in root.findall('way'):
             node_refs = [int(nd_elem.get('ref')) for nd_elem in way_elem.findall('nd')]
 
-            for i in range(len(node_refs) - 1):
-                node1_id = node_refs[i]
-                node2_id = node_refs[i + 1]
-                node1 = nodes.get(node1_id)
-                node2 = nodes.get(node2_id)
-
+            nodes_in_way = [nodes.get(node_id) for node_id in node_refs]
+            for i in range(len(nodes_in_way) - 1):
+                node1 = nodes_in_way[i]
+                node2 = nodes_in_way[i + 1]
                 if node1 is None or node2 is None:
                     continue
 
                 baseline_weight = self.compute_time(node1, node2)
                 edge = Edge(node1=node1, node2=node2, baseline_weight=baseline_weight)
-                mirrored_edge = Edge(node1=node2, node2=node1, baseline_weight=baseline_weight)
 
-                edges.append(edge)
-                edges.append(mirrored_edge)
-
-        return edges
-
-    def build_adjacency_list(self, nodes, edges):
-        adjacency_list = {node: [] for node in nodes.values()}
-
-        for edge in edges:
-            node1 = edge.node1
-            node2 = edge.node2
-            if node1 in adjacency_list and node2 in adjacency_list:
-                adjacency_list[node1].append(node2)
-                adjacency_list[node2].append(node1)
+                # For undirected graph, add edges in both directions
+                adjacency_list.setdefault(node1, []).append((node2, edge))
+                adjacency_list.setdefault(node2, []).append((node1, edge))
 
         return adjacency_list
 
@@ -109,20 +105,23 @@ class DatabaseInitiator:
             component_nodes.append(current_node)
             size += 1
 
-            for neighbor in adjacency_list[current_node]:
+            for neighbor, _ in adjacency_list.get(current_node, []):
                 if neighbor not in visited:
                     visited.add(neighbor)
                     stack.append(neighbor)
 
         return size
 
-    def filter_largest_component(self, nodes, edges):
-        adjacency_list = self.build_adjacency_list(nodes, edges)
+    def filter_largest_component(self, adjacency_list):
+        """
+        Filters the adjacency list to include only the largest connected component.
+        """
         visited = set()
         largest_component_nodes = []
         largest_component_size = 0
 
-        for node in nodes.values():
+        nodes = list(adjacency_list.keys())
+        for node in nodes:
             if node not in visited:
                 component_nodes = []
                 component_size = self.dfs(node, adjacency_list, visited, component_nodes)
@@ -131,27 +130,43 @@ class DatabaseInitiator:
                     largest_component_size = component_size
                     largest_component_nodes = component_nodes
 
-        # Filter nodes and edges to include only the largest component
+        # Build the filtered adjacency list for the largest component
         largest_component_set = set(largest_component_nodes)
-        filtered_nodes = {node_id: node for node_id, node in nodes.items() if node in largest_component_set}
-        filtered_edges = [edge for edge in edges if edge.node1 in largest_component_set and edge.node2 in largest_component_set]
+        filtered_adjacency_list = {}
+        for node in largest_component_set:
+            filtered_adjacency_list[node] = [
+                (neighbor, edge) for neighbor, edge in adjacency_list[node] if neighbor in largest_component_set
+            ]
 
-        return filtered_nodes, filtered_edges
+        return filtered_adjacency_list
+
+    def create_corresponding_nodes(self, outdoor_entrance_dict):
+        """
+        Creates a mapping for nodes that are part of a building, mapping them to None.
+        """
+        corresponding_node = {}
+
+        for building_id, nodes in outdoor_entrance_dict.items():
+            for node in nodes:
+                corresponding_node[node] = None  # No corresponding node
+
+        return corresponding_node
 
     def create_database(self):
-        node_dict = {'Outdoor': list(self.nodes.values())}
-        edge_dict = {'Outdoor': self.edges}
-        indoor_entrance_dict = {}
-        outdoor_entrance_dict = self.entrance_nodes
-
-        return Database(node_dict, edge_dict, indoor_entrance_dict, outdoor_entrance_dict)
+        return Database(
+            adjacency_dict={'Outdoor': self.adjacency_list},
+            indoor_entrance_dict={},  # Empty since we have no indoor entrances
+            outdoor_entrance_dict=self.outdoor_entrance_dict,
+            corresponding_node=self.corresponding_node
+        )
 
     def print_summary(self):
         print("Database has been successfully created.")
-        print(f"Total number of nodes in the largest component: {len(self.database.node_dict['Outdoor'])}")
-        print(f"Total number of edges in the largest component: {len(self.database.edge_dict['Outdoor'])}")
+        total_nodes = len(self.database.adjacency_dict['Outdoor'])
+        total_edges = sum(len(neighbors) for neighbors in self.database.adjacency_dict['Outdoor'].values()) // 2  # Divide by 2 for undirected graph
+        print(f"Total nodes in the largest component: {total_nodes}")
+        print(f"Total edges in the largest component: {total_edges}")
+        print(f"Number of building nodes in outdoor_entrance_dict: {sum(len(nodes) for nodes in self.database.outdoor_entrance_dict.values())}")
 
     def get_database(self):
         return self.database
-    
-    

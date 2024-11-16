@@ -164,9 +164,9 @@ class DatabaseInitiator:
         print("Database has been successfully created.")
         total_nodes = len(self.database.adjacency_dict['Outdoor'])
         total_edges = sum(len(neighbors) for neighbors in self.database.adjacency_dict['Outdoor'].values()) // 2  # Divide by 2 for undirected graph
-        print(f"Total nodes in the largest component: {total_nodes}")
-        print(f"Total edges in the largest component: {total_edges}")
-        print(f"Number of building nodes in outdoor_entrance_dict: {sum(len(nodes) for nodes in self.database.outdoor_entrance_dict.values())}")
+        #print(f"Total nodes in the largest component: {total_nodes}")
+        #print(f"Total edges in the largest component: {total_edges}")
+        #print(f"Number of building nodes in outdoor_entrance_dict: {sum(len(nodes) for nodes in self.database.outdoor_entrance_dict.values())}")
 
     def get_database(self):
         return self.database

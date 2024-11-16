@@ -5,6 +5,7 @@ from local_pathfinder import AStar
 from databaseLoader import DatabaseInitiator
 import random
 import time
+from weightCalculator import WeightCalculator
 
 node1 = Node(0, 0, False, "MU")
 node3 = Node(1, 1, False, "MU") 
@@ -75,16 +76,20 @@ adjlist = {node1: [(node3, edge2), (node2, edge1)],
 
 data = DatabaseInitiator()
 database = data.get_database()
-total_alg = TotalPathfinder(database)
 
-start_node = random.choice(list(database.adjacency_dict["Outdoor"].keys()))
-goal_node = random.choice(list(database.adjacency_dict["Outdoor"].keys()))
+#updator = WeightCalculator()
+#updator.calculate_weights(database, True, True)
 
+#total_alg = TotalPathfinder(database)
+start_node = list(database.adjacency_dict["Outdoor"].keys())[0]
+goal_node = list(database.adjacency_dict["Outdoor"].keys())[1000]
+
+algorithm = AStar()
 start = time.time()
-t, path = total_alg.find_shortest_path(start_node, goal_node)
-print(time.time()- start)
+algorithm.find_path(start_node, goal_node, database.adjacency_dict["Outdoor"])
+print(time.time()-start)
+#t, path = total_alg.find_shortest_path(start_node, goal_node)
 
-print(t, path)
 
 
 

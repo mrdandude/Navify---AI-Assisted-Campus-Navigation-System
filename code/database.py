@@ -29,32 +29,74 @@ class Database:
             return False
         return node in self.indoor_entrance_dict.get(building_id, []) or node in self.outdoor_entrance_dict.get(building_id, [])
 
+    def get_edges(self, building_id):
+        if building_id not in self.adjacency_dict:
+            print(f"Building ID '{building_id}' not found in the adjacency dictionary.")
+            return []
+
+        adjacency_list = self.adjacency_dict[building_id]
+        edges_set = set()  # To keep track of unique edges
+        edges_list = []
+
+        for node, neighbors in adjacency_list.items():
+            for neighbor, edge in neighbors:
+                # Create a tuple representation of the edge to check uniqueness
+                edge_tuple = (min(edge.node1, edge.node2), max(edge.node1, edge.node2))
+
+                if edge_tuple not in edges_set:
+                    edges_set.add(edge_tuple)
+                    edges_list.append(edge)
+
+        return edges_list
+    
+    def get_all_edges(self):
+        edges_set = set()
+        edges_list = []
+
+        # Iterate through all buildings in the adjacency dictionary
+        for building_id, adjacency_list in self.adjacency_dict.items():
+            for node, neighbors in adjacency_list.items():
+                for neighbor, edge in neighbors:
+                    # Use a tuple representation to ensure uniqueness (undirected graph)
+                    edge_tuple = (min(edge.node1, edge.node2), max(edge.node1, edge.node2))
+                    if edge_tuple not in edges_set:
+                        edges_set.add(edge_tuple)
+                        edges_list.append(edge)
+
+        return edges_list
+    
     def get_edges_within_polygons(self, polygons):
         """
-        Given a list of polygons (each polygon is a list of [longitude, latitude] coordinates),
+        Given a list of polygons (each polygon is a list of [latitude, longitude] coordinates),
         return a list of lists, where each inner list contains the edges from
         'Outdoor' that are within the corresponding polygon.
         An edge is considered within a polygon if both its nodes are inside the polygon.
         
         Parameters:
-            polygons (List[List[List[float]]]): A list of polygons, each defined by a list of [longitude, latitude] coordinates.
+            polygons (List[List[List[float]]]): A list of polygons, each defined by a list of [latitude, longitude] coordinates.
         
         Returns:
             List[List[Edge]]: A list where each element is a list of Edge instances within the corresponding polygon.
         """
-        outdoor_adjacency = self.adjacency_dict.get("Outdoor", {})
+        # Get all outdoor edges
+        outdoor_edges = self.get_edges("Outdoor")
+        
         result = []
 
-        # Extract all nodes from the 'Outdoor' adjacency list
-        outdoor_nodes = list(outdoor_adjacency.keys())
+        # Collect all nodes from the edges
+        all_nodes = set()
+        for edge in outdoor_edges:
+            all_nodes.add(edge.node1)
+            all_nodes.add(edge.node2)
 
-        for polygon_index, polygon_coords in enumerate(polygons):
+        # For each polygon
+        for polygon_coords in polygons:
             if not polygon_coords:
                 result.append([])
                 continue
 
             # Extract latitudes to compute central latitude
-            latitudes = [coord[1] for coord in polygon_coords]
+            latitudes = [coord[0] for coord in polygon_coords]  # coord[0] is latitude
             central_latitude = sum(latitudes) / len(latitudes)
             central_latitude_rad = math.radians(central_latitude)
 
@@ -62,14 +104,14 @@ class Database:
             meters_per_degree_latitude = 111320  # Average value
             meters_per_degree_longitude = 111320 * math.cos(central_latitude_rad)
 
-            # Function to convert longitude and latitude to x and y in meters
-            def lon_lat_to_xy(lon, lat):
+            # Function to convert latitude and longitude to x and y in meters
+            def lat_lon_to_xy(lat, lon):
                 x = lon * meters_per_degree_longitude
                 y = lat * meters_per_degree_latitude
                 return x, y
 
             # Convert polygon coordinates to projected coordinates
-            projected_polygon = [lon_lat_to_xy(lon, lat) for lon, lat in polygon_coords]
+            projected_polygon = [lat_lon_to_xy(lat, lon) for lat, lon in polygon_coords]
 
             # Function to determine if a point is inside the polygon using ray casting
             def point_in_polygon(x, y, poly):
@@ -88,21 +130,22 @@ class Database:
 
             # Precompute which nodes are inside the polygon for efficiency
             nodes_inside_set = set()
-            for node in outdoor_nodes:
-                x, y = lon_lat_to_xy(node.x, node.y)
+            for node in all_nodes:
+                # Node coordinates are in (x=longitude, y=latitude)
+                x, y = lat_lon_to_xy(node.y, node.x)  # node.y is latitude, node.x is longitude
                 if point_in_polygon(x, y, projected_polygon):
                     nodes_inside_set.add(node)
 
             # Collect edges where both nodes are inside the polygon
-            inside_edges = set()
-            for node in nodes_inside_set:
-                for neighbor, edge in outdoor_adjacency.get(node, []):
-                    if neighbor in nodes_inside_set:
-                        inside_edges.add(edge)
+            inside_edges = []
+            for edge in outdoor_edges:
+                if edge.node1 in nodes_inside_set and edge.node2 in nodes_inside_set:
+                    inside_edges.append(edge)
 
-            result.append(list(inside_edges))
+            result.append(inside_edges)
 
         return result
+
 
     def plot_outdoor(self, step_delay=0.00001, show_incrementally=True, path_nodes=None):
         """

@@ -1,92 +1,86 @@
 import math
 import heapq
-
-R = 6371.0  # Radius of the Earth in kilometers
+from itertools import count
 
 class AStar:
     def __init__(self):
-        self.open_set = []
-        self.counter = 0  # Counter for unique heap entries
-        self.closed_set = set()
-        self.came_from = {}
-        self.g_scores = {}  # Dictionary to store g-scores for each node
-        self.f_scores = {}  # Dictionary to store f-scores for each node
-
-    def _get_neighbors(self, node, adjacency_list):
-        # Return neighbors from the adjacency list
-        return adjacency_list.get(node, [])
-
-    def _reconstruct_path(self, current_node):
-        path = [current_node]
-        while current_node in self.came_from:
-            current_node = self.came_from[current_node]
-            path.append(current_node)
-        path.reverse()
-        return path
+        pass
 
     def heuristic(self, node, goal_node):
-        # If using local coordinates, use Euclidean distances
+        """
+        Efficient heuristic function tailored for small areas like UC Davis.
+        Uses Euclidean distance with scaling factors for latitude and longitude.
+        """
         if not node.use_global_coords:
-            return math.sqrt((node.x - goal_node.x) ** 2 + (node.y - goal_node.y) ** 2)
-        
-        # Else if using global coordinates, calculate distance using the Haversine formula
-        lon1_rad = math.radians(node.x)
-        lat1_rad = math.radians(node.y)
-        lon2_rad = math.radians(goal_node.x)
-        lat2_rad = math.radians(goal_node.y)
-
-        delta_lon = lon2_rad - lon1_rad
-        delta_lat = lat2_rad - lat1_rad
-
-        a = math.sin(delta_lat / 2) ** 2 + math.cos(lat1_rad) * math.cos(lat2_rad) * math.sin(delta_lon / 2) ** 2
-        return R * (2 * math.atan2(math.sqrt(a), math.sqrt(1 - a)))
-
-    def update_cost(self, node, goal_node):
-        # Update f_score using g_score and heuristic
-        self.f_scores[node] = self.g_scores[node] + self.heuristic(node, goal_node)
+            # Local coordinates (assumed to be in meters)
+            return math.hypot(node.x - goal_node.x, node.y - goal_node.y)
+        else:
+            # Global coordinates (longitude and latitude)
+            dx = (goal_node.x - node.x) * 87700   # Meters per degree longitude at UC Davis latitude
+            dy = (goal_node.y - node.y) * 111320  # Meters per degree latitude
+            return math.hypot(dx, dy)
 
     def find_path(self, start_node, goal_node, adjacency_list):
-        # Initialize the open set with the start node
-        self.open_set = []
-        self.counter = 0
-        heapq.heappush(self.open_set, (0, self.counter, start_node))
+        """
+        Finds the shortest path from start_node to goal_node using the A* algorithm.
 
-        # Clear previous runs' data
-        self.closed_set = set()
-        self.came_from = {}
-        self.g_scores = {}
-        self.f_scores = {}
+        Parameters:
+            start_node: The starting node.
+            goal_node: The goal node.
+            adjacency_list: A dictionary mapping nodes to a list of (neighbor, edge) tuples.
 
-        # Set g_score and f_score for the start node
-        self.g_scores[start_node] = 0.0
-        self.update_cost(start_node, goal_node)
+        Returns:
+            total_cost (float): The cost of the shortest path.
+            path (List): The list of nodes representing the shortest path.
+        """
+        open_heap = []
+        heapq.heappush(open_heap, (0, 0, start_node))
+        came_from = {}
+        g_score = {start_node: 0}
+        f_score = {start_node: self.heuristic(start_node, goal_node)}
+        open_set = {start_node}
+        closed_set = set()
+        counter = count()  # Unique sequence count to prevent comparison of nodes
 
-        while self.open_set:
-            current_f_score, _, current_node = heapq.heappop(self.open_set)
-
-            if current_node in self.closed_set:
-                continue
+        while open_heap:
+            current_f, _, current_node = heapq.heappop(open_heap)
 
             if current_node == goal_node:
-                path = self._reconstruct_path(current_node)
-                total_cost = self.g_scores[goal_node]
+                # Reconstruct the shortest path
+                path = [current_node]
+                while current_node in came_from:
+                    current_node = came_from[current_node]
+                    path.append(current_node)
+                path.reverse()
+                total_cost = g_score[goal_node]
                 return total_cost, path
 
-            self.closed_set.add(current_node)
+            if current_node in closed_set:
+                continue
 
-            for neighbor, edge in self._get_neighbors(current_node, adjacency_list):
-                if neighbor in self.closed_set:
+            closed_set.add(current_node)
+            open_set.discard(current_node)
+
+            for neighbor, edge in adjacency_list.get(current_node, []):
+                if neighbor in closed_set:
                     continue
 
-                tentative_g_score = self.g_scores[current_node] + edge.get_weight()
+                tentative_g_score = g_score[current_node] + edge.get_weight()
 
-                if tentative_g_score < self.g_scores.get(neighbor, float('inf')):
-                    self.came_from[neighbor] = current_node
-                    self.g_scores[neighbor] = tentative_g_score
-                    self.update_cost(neighbor, goal_node)
+                if tentative_g_score < g_score.get(neighbor, float('inf')):
+                    # Found a better path to neighbor
+                    came_from[neighbor] = current_node
+                    g_score[neighbor] = tentative_g_score
+                    f = tentative_g_score + self.heuristic(neighbor, goal_node)
+                    f_score[neighbor] = f
 
-                    if neighbor not in [n[2] for n in self.open_set]:
-                        self.counter += 1
-                        heapq.heappush(self.open_set, (self.f_scores[neighbor], self.counter, neighbor))
+                    if neighbor not in open_set:
+                        heapq.heappush(open_heap, (f, next(counter), neighbor))
+                        open_set.add(neighbor)
+                    else:
+                        # Since heapq doesn't support decrease-key, push a new entry
+                        heapq.heappush(open_heap, (f, next(counter), neighbor))
+                        # Old entries for neighbor will be skipped when popped if already in closed_set
 
+        # If we reach here, no path was found
         return None, None

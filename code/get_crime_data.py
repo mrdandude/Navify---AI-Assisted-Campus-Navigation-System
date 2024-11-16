@@ -1,5 +1,6 @@
 import math
 import pandas as pd
+import os
 
 def haversine(lat1, lon1, lat2, lon2):
     # Radius of Earth in feet
@@ -51,8 +52,12 @@ num_squares_per_side = int(math.sqrt(1000))
 grid_data = {}
 
 # Load crime and phone locations
-crime_df = pd.read_csv("crime_locs.txt", header=None, names=["lat", "long"])
-phone_df = pd.read_csv("phone_locs.txt", header=None, names=["lat", "long"])
+# Get the directory of the current script
+current_dir = os.path.dirname(os.path.abspath(__file__))
+file_path_crime = os.path.join(current_dir, "crime_locs.txt")
+file_path_phone = os.path.join(current_dir, "phone_locs.txt")
+crime_df = pd.read_csv(file_path_crime, header=None, names=["lat", "long"])
+phone_df = pd.read_csv(file_path_phone, header=None, names=["lat", "long"])
 
 # Define latitude and longitude increment for grid squares
 lat_min, lat_max = 38.53410627387911, 38.54626869715259

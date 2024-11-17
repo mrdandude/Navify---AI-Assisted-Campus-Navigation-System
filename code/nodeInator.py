@@ -31,9 +31,9 @@ def create_adjacency_list(image_array):
                 # Check the neighboring positions: left, up-left, up, up-right
                 neighbor_coords = [
                     (x - 1, y),     # Left
-                    (x - 1, y - 1), # Up-Left
+                    # (x - 1, y - 1), # Up-Left
                     (x,     y - 1), # Up
-                    (x + 1, y - 1), # Up-Right
+                    # (x + 1, y - 1), # Up-Right
                 ]
 
                 for nx, ny in neighbor_coords:

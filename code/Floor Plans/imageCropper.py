@@ -124,7 +124,7 @@ def process_image_array(input_image):
 
 # Example usage
 # Read an image from a file (for demonstration purposes)
-input_image = cv2.imread("code/Floor Plans/SCCFirstFloor.png")
+input_image = cv2.imread("code/Floor Plans/MUSecondFloor.png")
 
 # Check if the image was successfully loaded
 if input_image is None:
@@ -139,4 +139,4 @@ output_image = process_image_array(input_image)
 # cv2.destroyAllWindows()
 
 # If needed, save the output image to a file
-# cv2.imwrite("code/Floor Plans/SCCFirstFloor_cropped.png", output_image)
+# cv2.imwrite("code/Floor Plans/cropped.png", output_image)

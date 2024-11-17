@@ -122,7 +122,7 @@ for input_image in list_of_image_paths:
     output_image = process_image_array(input_image) 
     # TODO:
     output_image_to_display = output_image
-
+    
     # convert to binary matrix (substitute for door removal function, which returns the matrix with removed doors, scaled down, and also the scale factor which we will use to scale up the displayed path)
     def convert_to_binary_matrix(image):
         """
@@ -147,7 +147,8 @@ for input_image in list_of_image_paths:
 
     # Call the function
     start = time.time()
-    adjacency_list = create_adjacency_list(output_image)
+    # TODO: Insert door removal function above so we can update create_adjacency_list arguments to not be hardcoded for testing
+    adjacency_list = create_adjacency_list(output_image, 1, "Test Building")
     print(time.time()-start)
 
     # run astar on adj list

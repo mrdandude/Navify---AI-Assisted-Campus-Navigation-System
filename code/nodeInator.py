@@ -4,7 +4,7 @@
 from graph import Node, Edge
 import numpy as np
 
-def create_adjacency_list(image_array):
+def create_adjacency_list(image_array, scaleFactor=1, buildingName="Test Building"):
     
 
     adjacency_list = {}
@@ -20,7 +20,7 @@ def create_adjacency_list(image_array):
                 y = row  # y-coordinate (increases downward)
 
                 # Create a new Node with coordinates (x, y)
-                current_node = Node(x, y, use_global_coords=False, building_id='Outdoor')
+                current_node = Node(x * scaleFactor, y * scaleFactor, use_global_coords=False, building_id=buildingName)
 
                 # Store the Node in node_mapping using (x, y) as the key
                 node_mapping[(x, y)] = current_node
@@ -55,6 +55,8 @@ def create_adjacency_list(image_array):
             else:
                 # Raise an exception for invalid pixel values
                 raise ValueError(f"Invalid pixel value at position ({row}, {col}): {pixel}")
+
+
 
     return adjacency_list
 

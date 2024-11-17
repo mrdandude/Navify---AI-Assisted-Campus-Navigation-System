@@ -124,7 +124,7 @@ def process_image_array(input_image):
 
 # Example usage
 # Read an image from a file (for demonstration purposes)
-input_image = cv2.imread("code/Floor Plans/MUSecondFloor.png")
+input_image = cv2.imread("code/ARCFirstFloor.png")
 
 # Check if the image was successfully loaded
 if input_image is None:

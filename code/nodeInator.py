@@ -49,7 +49,7 @@ def create_adjacency_list(image_array):
                             # Also add the current node and edge to the neighbor's adjacency list
                             adjacency_list[neighbor_node].append((current_node, edge))
 
-            elif pixel == 1:
+            elif pixel == 255:
                 # Skip black pixels
                 continue
             else:
@@ -60,9 +60,9 @@ def create_adjacency_list(image_array):
 
 # Example binary image array (2D numpy array)
 image_array = np.array([
-    [0, 1, 0],
-    [0, 0, 1],
-    [1, 0, 0]
+    [0, 255, 0],
+    [0, 0, 255],
+    [255, 0, 0]
 ])
 
 # Call the function

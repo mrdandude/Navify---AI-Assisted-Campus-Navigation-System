@@ -6,6 +6,10 @@ from databaseLoader import DatabaseInitiator
 import random
 import time
 from weightCalculator import WeightCalculator
+from imageCropper import crop_first_column_trim_sides_image, crop_to_content_image, process_image_array
+from nodeInator import create_adjacency_list
+import weatherDataRetriever
+import cv2
 
 node1 = Node(0, 0, False, "MU")
 node3 = Node(1, 1, False, "MU") 
@@ -89,10 +93,70 @@ start = time.time()
 algorithm.find_path(start_node, goal_node, database.adjacency_dict["Outdoor"])
 print(time.time()-start)
 #t, path = total_alg.find_shortest_path(start_node, goal_node)
+#######################################################################
+print("start image testing:")
+
+list_of_image_paths = []
+
+# Example usage
+# Read an image from a file (for demonstration purposes)
+input_image = cv2.imread("code/MUSecondFloor.png")
+list_of_image_paths.append(input_image)
+input_image = cv2.imread("code/ARCFirstFloor.png")
+list_of_image_paths.append(input_image)
+input_image = cv2.imread("code/DeathStarFirstFloor.png")
+list_of_image_paths.append(input_image)
+input_image = cv2.imread("code/GeidtHall.png")
+list_of_image_paths.append(input_image)
+input_image = cv2.imread("code/LibraryBasement.png")
+list_of_image_paths.append(input_image)
+
+for input_image in list_of_image_paths:
 
 
+# Check if the image was successfully loaded
+    if input_image is None:
+        raise FileNotFoundError("Input image not found.")
+
+    # Process the image array to be cropped
+    output_image = process_image_array(input_image) 
+    # TODO:
+    output_image_to_display = output_image
+
+    # convert to binary matrix (substitute for door removal function, which returns the matrix with removed doors, scaled down, and also the scale factor which we will use to scale up the displayed path)
+    def convert_to_binary_matrix(image):
+        """
+        Converts a BGR image to a binary image using grayscale conversion and thresholding.
+        
+        Args:
+            image (numpy.ndarray): Input BGR image.
+            
+        Returns:
+            numpy.ndarray: Binary image with pixels as 0 or 255.
+        """
+        # Convert to grayscale
+        gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+        # Apply binary thresholding (invert the binary image)
+        _, binary = cv2.threshold(gray, 200, 255, cv2.THRESH_BINARY_INV)
+        return binary
+
+    output_image = convert_to_binary_matrix(output_image)
+
+    # shrink down output image to lowest possible resolution before making into adj list
 
 
+    # Call the function
+    start = time.time()
+    adjacency_list = create_adjacency_list(output_image)
+    print(time.time()-start)
+
+    # run astar on adj list
+    start_node = list(adjacency_list.keys())[0]
+    goal_node = list(adjacency_list.keys())[1000]
+
+    # save and draw path from astar
+
+    # scale up path visualization using scale factor from door removal function second return value
 
 
-
+    print("image testing done")

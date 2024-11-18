@@ -24,7 +24,7 @@ class DatabaseInitiator:
         self.database = self.create_database()
 
         # Optional: Output some information
-        self.print_summary()
+        #self.print_summary()
 
     @staticmethod
     def compute_time(node1, node2):

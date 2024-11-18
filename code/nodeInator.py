@@ -70,8 +70,8 @@ image_array = np.array([
 # Call the function
 adjacency_list = create_adjacency_list(image_array)
 
-# Print the adjacency list
-for node, edges in adjacency_list.items():
-    print(f"Node at ({node.x}, {node.y}):")
-    for neighbor, edge in edges:
-        print(f"  Connected to ({neighbor.x}, {neighbor.y}) via Edge with baseline weight {edge.baseline_weight}")
+# # Print the adjacency list
+# for node, edges in adjacency_list.items():
+#     print(f"Node at ({node.x}, {node.y}):")
+#     for neighbor, edge in edges:
+#         print(f"  Connected to ({neighbor.x}, {neighbor.y}) via Edge with baseline weight {edge.baseline_weight}")

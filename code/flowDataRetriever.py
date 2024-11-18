@@ -2,9 +2,10 @@ import numpy as np
 import pandas as pd
 from datetime import datetime
 from pathlib import Path
+from graph import Node, Edge
 
 class flowDataRetriever:
-    def __init__(self):
+    def __init__(self, database):
         # Define the base directory as the location of this script
         BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -16,9 +17,14 @@ class flowDataRetriever:
         bike_data_path = BASE_DIR / 'data' / 'processedBikeData.csv'
         self.flows_df = pd.read_csv(bike_data_path)
 
-        
         # Ensure the 'Time' column is in datetime format for accurate comparisons
         self.flows_df['Time'] = pd.to_datetime(self.flows_df['Time'], format='%H:%M:%S').dt.time
+
+        flow_polygons = self.get_flow_poly_coords()
+        self.flow_edges = database.get_edges_within_polygons(flow_polygons)
+
+    def get_flow_edges(self):
+        return self.flow_edges
 
     # Input can be made like: query_datetime = datetime.strptime("2023-11-06 08:00:00", "%Y-%m-%d %H:%M:%S")
     def get_traffic_data(self):

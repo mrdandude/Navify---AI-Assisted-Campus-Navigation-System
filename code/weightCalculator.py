@@ -7,46 +7,46 @@ import time
 
 
 class WeightCalculator:
-    def __init__(self):
+    def __init__(self, database):
         self.flow_factor = 0.01
         self.rain_factor = 1
         self.biking_factor = 1  
         self.crime_factor = 1
+        self.database = database
+        self.flow_data_collector = flowDataRetriever(database) # Precompute the what edges are affected by flows
     
-    def reset_weights(self, database):
-        for edge in database.get_all_edges():
+    def reset_weights(self):
+        for edge in self.database.get_all_edges():
             edge.weight = edge.baseline_weight
         return
     
     # Transport mode = "bike" or "walk", safety_mode = True
-    def calculate_weights(self, database, transport_mode, safety_mode):
-        self.reset_weights(database)
-        self.update_transportation_weights(database, transport_mode)
-        self.update_traffic_weights(database)
-        self.update_safety_weights(database, safety_mode)
-        self.update_weather_weights(database)
+    def calculate_weights(self, transport_mode, safety_mode):
+        self.reset_weights()
+        self.update_transportation_weights(transport_mode)
+        self.update_traffic_weights()
+        self.update_safety_weights(safety_mode)
+        self.update_weather_weights()
         return
 
-    def update_transportation_weights(self, database, transport_mode):
+    def update_transportation_weights(self, transport_mode):
         if transport_mode == False:
             return 
         elif transport_mode == True: # We are biking
-            for edge in database.get_edges("Outdoor"): 
+            for edge in self.database.get_edges("Outdoor"): 
                 edge.weight *= self.biking_factor
             return
 
-    def update_traffic_weights(self, database):
-        flow_data_collector = flowDataRetriever()
-        flows = flow_data_collector.get_traffic_data()
-        flow_polygons = flow_data_collector.get_flow_poly_coords()
-        relevant_edges = database.get_edges_within_polygons(flow_polygons)
-        for i in range(len(relevant_edges)-4):
-            for edge in relevant_edges[i]:
+    def update_traffic_weights(self):
+        flow_edges = self.flow_data_collector.get_flow_edges()
+        flows = self.flow_data_collector.get_traffic_data()
+        for i in range(len(flow_edges)-4):
+            for edge in flow_edges[i]:
                 edge.weight += self.flow_factor * edge.baseline_weight * flows[i]
 
-    def update_weather_weights(self, database):
+    def update_weather_weights(self):
         current_wind_speed_10m, current_wind_direction_10m, current_precipitation = get_weather_data(121.75412639535978, 38.54100201651368)
-        for edge in database.get_edges("Outdoor"):
+        for edge in self.database.get_edges("Outdoor"):
             node1_x, node1_y = edge.node1.x, edge.node1.y
             node2_x, node2_y = edge.node2.x, edge.node2.y
             travel_direction = math.atan2(node2_y - node1_y, node2_x - node1_x)
@@ -70,11 +70,11 @@ class WeightCalculator:
     
     # New method to update edge weights based on crime data
     # Updated method to update edge weights based on crime data
-    def update_safety_weights(self, database, safetyMode):
+    def update_safety_weights(self, safetyMode):
         if not safetyMode:
             return
 
-        for edge in database.get_edges("Outdoor"):
+        for edge in self.database.get_edges("Outdoor"):
             # Get coordinates from node1 and node2 (start and end nodes)
             node1 = edge.node1
             node2 = edge.node2

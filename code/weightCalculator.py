@@ -1,6 +1,6 @@
 from database import Database
 from flowDataRetriever import flowDataRetriever
-from get_crime_data import haversine, get_multiplier
+from get_crime_data import haversine, get_multiplier, calculate_edge_multipliers
 import math
 from weatherDataRetriever import get_weather_data
 import time
@@ -14,7 +14,7 @@ class WeightCalculator:
         self.crime_factor = 1
         self.database = database
         self.flow_data_collector = flowDataRetriever(database) # Precompute the what edges are affected by flows
-    
+        self.crime_multipliers = calculate_edge_multipliers(database.get_edges("Outdoor"))
     def reset_weights(self):
         for edge in self.database.get_all_edges():
             edge.weight = edge.baseline_weight
@@ -73,19 +73,8 @@ class WeightCalculator:
     def update_safety_weights(self, safetyMode):
         if not safetyMode:
             return
-
+        # Iterate through all outdoor edges in the database
         for edge in self.database.get_edges("Outdoor"):
-            # Get coordinates from node1 and node2 (start and end nodes)
-            node1 = edge.node1
-            node2 = edge.node2
-
-            # Use y for latitude and x for longitude
-            midpoint_lat = (node1.y + node2.y) / 2
-            midpoint_lon = (node1.x + node2.x) / 2
-
-            # Get crime multiplier at the midpoint
-            crime_multiplier = get_multiplier(midpoint_lat, midpoint_lon)
-
-            # Update edge weight
+            crime_multiplier = self.crime_multipliers.get(edge, None)
             if crime_multiplier is not None:
-                edge.weight += self.crime_factor * edge.baseline_weight * crime_multiplier  # Adjust weight by multiplier
+                edge.weight += self.crime_factor * edge.baseline_weight * crime_multiplier

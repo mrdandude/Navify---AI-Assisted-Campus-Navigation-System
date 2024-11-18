@@ -2,6 +2,7 @@ import math
 import pandas as pd
 import os
 
+# Existing Haversine function
 def haversine(lat1, lon1, lat2, lon2):
     # Radius of Earth in feet
     R = 20925524.9
@@ -98,3 +99,37 @@ def get_multiplier(lat, lon):
         if lat_min <= lat <= lat_max and lon_min <= lon <= lon_max:
             return multiplier
     return None
+
+# --- Updated Function Implementation Below ---
+
+def calculate_edge_multipliers(edges):
+    """
+    Calculates and returns a dictionary mapping each Edge to its corresponding multiplier.
+
+    Parameters:
+    - edges (list of Edge): List of Edge objects.
+
+    Returns:
+    - dict: Dictionary where keys are Edge objects and values are their multipliers.
+    """
+    edge_multipliers = {}
+    for edge in edges:
+        # Get coordinates from node1 and node2
+        node1 = edge.node1
+        node2 = edge.node2
+
+        # Use y for latitude and x for longitude to calculate midpoint
+        midpoint_lat = (node1.y + node2.y) / 2
+        midpoint_lon = (node1.x + node2.x) / 2
+
+        # Get the multiplier for the midpoint
+        multiplier = get_multiplier(midpoint_lat, midpoint_lon)
+
+        # If no multiplier is found, default to 1
+        if multiplier is None:
+            multiplier = 1
+
+        # Map the Edge to its multiplier
+        edge_multipliers[edge] = multiplier
+
+    return edge_multipliers

@@ -1,1 +1,1 @@
-CroppedImages/ARCFirstFloor.png
+Activities and Recreation Center

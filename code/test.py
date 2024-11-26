@@ -6,10 +6,11 @@ from databaseLoader import DatabaseInitiator
 import random
 import time
 from weightCalculator import WeightCalculator
-from imageCropper import crop_first_column_trim_sides_image, crop_to_content_image, process_image_array
+#from imageCropper import crop_first_column_trim_sides_image, crop_to_content_image, process_image_array
 from nodeInator import create_adjacency_list
 import weatherDataRetriever
 import cv2
+import numpy as np
 
 # node1 = Node(0, 0, False, "MU")
 # node3 = Node(1, 1, False, "MU") 
@@ -78,28 +79,99 @@ import cv2
     #for j in range(len(nodes)):
         #print(algorithm.find_shortest_path(nodes[i], nodes[j]))
 
+def preprocess_image_to_binary(image):
+    """
+    Converts an image to a binary numpy array and inverts the colors.
+    Assumes the image is grayscale or will be converted to grayscale.
+
+    Parameters:
+    - image (numpy.ndarray): The input image read by cv2.imread.
+
+    Returns:
+    - binary_array (numpy.ndarray): Binary array with 255 for walkable pixels and 0 for obstacles.
+    """
+    # Convert to grayscale if the image is not already in grayscale
+    if len(image.shape) == 3:
+        image = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+    
+    # Threshold the image to create a binary array
+    _, binary_array = cv2.threshold(image, 200, 255, cv2.THRESH_BINARY)
+
+    # Invert the binary array
+    inverted_binary_array = cv2.bitwise_not(binary_array)
+
+    return inverted_binary_array
+
+# Read the images
+MU_image = cv2.imread("Code/CutImages/Memorial Union.png")
+Walker_image = cv2.imread("Code/CutImages/Walker Hall.png")
+
+# Preprocess the images to binary numpy arrays
+MU_binary_array = preprocess_image_to_binary(MU_image)
+Walker_binary_array = preprocess_image_to_binary(Walker_image)
+num_zeros = np.count_nonzero(MU_binary_array == 0)
+num_ones = np.count_nonzero(MU_binary_array == 1)
+print(num_zeros)
+
+# Create adjacency lists using the binary numpy arrays
+MU_adj_list = create_adjacency_list(MU_binary_array, buildingName="Memorial Union")
+Walker_adj_list = create_adjacency_list(Walker_binary_array, buildingName="Walker Hall")
+
+import pickle
+
+# Initialize database
 data = DatabaseInitiator()
 database = data.get_database()
 
-a = time.time()
-updator = WeightCalculator(database)
-b = time.time()
-updator.calculate_weights(True, True)
-c = time.time()
+# Measure and print time to add adjacency lists for each building
+def time_add_adjacency_list(database, adjacency_list, building_name):
+    start_time = time.time()
+    database.add_adjacency_list(adjacency_list, building_name)
+    end_time = time.time()
+    print(f"Adding adjacency list for '{building_name}' took {end_time - start_time:.2f} seconds.")
 
-print("Time to make weight calculator: ", b-a)
-print("Time to run weight calculator: ", c-b)
-#total_alg = TotalPathfinder(database)
-start_node = list(database.adjacency_dict["Outdoor"].keys())[0]
-goal_node = list(database.adjacency_dict["Outdoor"].keys())[1000]
+# Add adjacency lists and measure time
+time_add_adjacency_list(database, MU_adj_list, "Memorial Union")
+time_add_adjacency_list(database, Walker_adj_list, "Walker Hall")
 
-algorithm = AStar()
+
+# Save the database to a pickle file
+pickle_filepath = "database.pkl"
+with open(pickle_filepath, "wb") as f:
+    pickle.dump(database, f)
+    print(f"Database saved to '{pickle_filepath}'.")
+
+# Benchmark nearest node search
 start = time.time()
-algorithm.find_path(start_node, goal_node, database.adjacency_dict["Outdoor"])
-print("Pathfinding time: ", time.time()-start)
-#t, path = total_alg.find_shortest_path(start_node, goal_node)
-#######################################################################
-list_of_image_paths = []
+n = database.find_nearest_node("Memorial Union", 0.1, 0.2)
+end = time.time()
+print(f"Nearest node search took {end - start:.4f} seconds.")
+print(f"Nearest node: {n}, Coordinates: ({n.x}, {n.y})")
+
+
+
+
+
+
+# a = time.time()
+# updator = WeightCalculator(database)
+# b = time.time()
+# updator.calculate_weights(True, True)
+# c = time.time()
+
+# print("Time to make weight calculator: ", b-a)
+# print("Time to run weight calculator: ", c-b)
+# #total_alg = TotalPathfinder(database)
+# start_node = list(database.adjacency_dict["Outdoor"].keys())[0]
+# goal_node = list(database.adjacency_dict["Outdoor"].keys())[1000]
+
+# algorithm = AStar()
+# start = time.time()
+# algorithm.find_path(start_node, goal_node, database.adjacency_dict["Outdoor"])
+# print("Pathfinding time: ", time.time()-start)
+# #t, path = total_alg.find_shortest_path(start_node, goal_node)
+# #######################################################################
+# list_of_image_paths = []
 
 # # Example usage
 # # Read an image from a file (for demonstration purposes)

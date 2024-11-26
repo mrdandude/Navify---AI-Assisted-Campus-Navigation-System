@@ -1,35 +1,123 @@
 import math
 import matplotlib.pyplot as plt
+from scipy.spatial import KDTree
+import numpy as np
+from collections import defaultdict
 
 class Database:
-    def __init__(self, adjacency_dict, indoor_entrance_dict, outdoor_entrance_dict, corresponding_node):
-        self.adjacency_dict = adjacency_dict
-        self.indoor_entrance_dict = indoor_entrance_dict
-        self.outdoor_entrance_dict = outdoor_entrance_dict
-        self.corresponding_node = corresponding_node
+    def __init__(self, adjacency_dict=None, indoor_entrance_dict=None, outdoor_entrance_dict=None, corresponding_node=None):
+        """
+        Initializes the Database with adjacency dictionaries, entrance dictionaries,
+        and mappings between indoor and outdoor entrances.
+        
+        Parameters:
+        - adjacency_dict (dict): Maps building names to their adjacency lists.
+        - indoor_entrance_dict (dict): Maps building names to their indoor entrances.
+        - outdoor_entrance_dict (dict): Maps building names to their outdoor entrances.
+        - corresponding_node (dict): Maps nodes to their corresponding entrances.
+        """
+        self.adjacency_dict = adjacency_dict if adjacency_dict is not None else {}
+        self.indoor_entrance_dict = indoor_entrance_dict if indoor_entrance_dict is not None else {}
+        self.outdoor_entrance_dict = outdoor_entrance_dict if outdoor_entrance_dict is not None else {}
+        self.corresponding_node = corresponding_node if corresponding_node is not None else {}
+        
+        # Initialize KD-Tree storage and node mappings
+        self.kdtree_dict = {}
+        self.node_mappings = {}
 
-    # Returns adjacency list for a specific building
+    def add_adjacency_list(self, adj_list, building_name):
+        """
+        Adds an adjacency list for a given building and builds a KD-Tree for efficient nearest-node search.
+        
+        Parameters:
+        - adj_list (dict): Maps Node instances to lists of (neighbor_node, Edge) tuples.
+        - building_name (str): The name of the building.
+        """
+        self.adjacency_dict[building_name] = adj_list
+        self._build_kdtree(building_name, adj_list)
+
+    def _build_kdtree(self, building_name, adjacency_list):
+        """
+        Builds a KD-Tree for the nodes in the specified building.
+        
+        Parameters:
+        - building_name (str): The name of the building.
+        - adjacency_list (dict): The adjacency list for the building.
+        """
+        # Extract node coordinates as float32 for memory efficiency
+        nodes = list(adjacency_list.keys())
+        points = np.array([[node.x, node.y] for node in nodes], dtype=np.float32)
+        
+        # Build the KD-Tree
+        kdtree = KDTree(points)
+        self.kdtree_dict[building_name] = kdtree
+        
+        # Map KD-Tree indices to Node instances
+        self.node_mappings[building_name] = nodes
+
     def get_building_adjacency_list(self, building_id):
+        """
+        Returns the adjacency list for a specific building.
+        
+        Parameters:
+        - building_id (str): The name of the building.
+        
+        Returns:
+        - dict: The adjacency list for the building.
+        """
         return self.adjacency_dict.get(building_id, {})
 
-    # Returns indoor and outdoor entrances
     def get_building_entrances(self, building_id):
+        """
+        Returns the indoor and outdoor entrances for a specific building.
+        
+        Parameters:
+        - building_id (str): The name of the building.
+        
+        Returns:
+        - tuple: (indoor_entrances, outdoor_entrances)
+        """
         indoor = self.indoor_entrance_dict.get(building_id, [])
         outdoor = self.outdoor_entrance_dict.get(building_id, [])
         return indoor, outdoor
 
-    # Get the indoor entrance node from outdoor and vice versa
     def get_corresponding_entrance(self, node):
-        # Return the corresponding node from self.corresponding_node
+        """
+        Returns the corresponding entrance node.
+        
+        Parameters:
+        - node (Node): The node to find the corresponding entrance for.
+        
+        Returns:
+        - Node: The corresponding entrance node.
+        """
         return self.corresponding_node.get(node, node)
 
     def is_entrance(self, node):
+        """
+        Determines if a node is an entrance.
+        
+        Parameters:
+        - node (Node): The node to check.
+        
+        Returns:
+        - bool: True if the node is an entrance, False otherwise.
+        """
         building_id = node.building_id
         if building_id not in self.indoor_entrance_dict and building_id not in self.outdoor_entrance_dict:
             return False
         return node in self.indoor_entrance_dict.get(building_id, []) or node in self.outdoor_entrance_dict.get(building_id, [])
 
     def get_edges(self, building_id):
+        """
+        Retrieves all unique edges for a specific building.
+        
+        Parameters:
+        - building_id (str): The name of the building.
+        
+        Returns:
+        - list: A list of unique Edge instances.
+        """
         if building_id not in self.adjacency_dict:
             print(f"Building ID '{building_id}' not found in the adjacency dictionary.")
             return []
@@ -41,15 +129,22 @@ class Database:
         for node, neighbors in adjacency_list.items():
             for neighbor, edge in neighbors:
                 # Create a tuple representation of the edge to check uniqueness
-                edge_tuple = (min(edge.node1, edge.node2), max(edge.node1, edge.node2))
+                edge_tuple = (min(edge.node1, edge.node2, key=lambda n: (n.x, n.y)), 
+                              max(edge.node1, edge.node2, key=lambda n: (n.x, n.y)))
 
                 if edge_tuple not in edges_set:
                     edges_set.add(edge_tuple)
                     edges_list.append(edge)
 
         return edges_list
-    
+
     def get_all_edges(self):
+        """
+        Retrieves all unique edges across all buildings.
+        
+        Returns:
+        - list: A list of unique Edge instances.
+        """
         edges_set = set()
         edges_list = []
 
@@ -58,13 +153,14 @@ class Database:
             for node, neighbors in adjacency_list.items():
                 for neighbor, edge in neighbors:
                     # Use a tuple representation to ensure uniqueness (undirected graph)
-                    edge_tuple = (min(edge.node1, edge.node2), max(edge.node1, edge.node2))
+                    edge_tuple = (min(edge.node1, edge.node2, key=lambda n: (n.x, n.y)), 
+                                  max(edge.node1, edge.node2, key=lambda n: (n.x, n.y)))
                     if edge_tuple not in edges_set:
                         edges_set.add(edge_tuple)
                         edges_list.append(edge)
 
         return edges_list
-    
+
     def get_edges_within_polygons(self, polygons):
         """
         Given a list of polygons (each polygon is a list of [latitude, longitude] coordinates),
@@ -146,11 +242,72 @@ class Database:
 
         return result
 
+    def find_nearest_node(self, building_name, x, y, early_exit_radius=0.01):
+        """
+        Finds the nearest node to the given relative coordinates within the specified building
+        using a KD-Tree for efficient search. If a node is found within 'early_exit_radius',
+        the search stops early.
+        
+        Parameters:
+        - building_name (str): The name of the building.
+        - x (float): Relative x-coordinate (0.0 to 1.0).
+        - y (float): Relative y-coordinate (0.0 to 1.0).
+        - early_exit_radius (float): The radius within which to stop searching if a node is found.
+        
+        Returns:
+        - nearest_node (Node): The Node instance closest to the provided coordinates.
+        
+        Raises:
+        - ValueError: If input format is incorrect or building does not exist.
+        """
+        # Input Validation
+        if not isinstance(building_name, str):
+            raise ValueError("Building name must be a string.")
+        
+        if building_name not in self.adjacency_dict:
+            raise ValueError(f"Building '{building_name}' does not exist in the database.")
+        
+        if not (isinstance(x, (int, float)) and isinstance(y, (int, float))):
+            raise ValueError("Coordinates x and y must be numbers (int or float).")
+        
+        if not (0.0 <= x <= 1.0 and 0.0 <= y <= 1.0):
+            raise ValueError("Relative coordinates x and y must be between 0.0 and 1.0.")
+        
+        if building_name not in self.kdtree_dict or building_name not in self.node_mappings:
+            raise ValueError(f"KD-Tree for building '{building_name}' has not been built.")
+        
+        kdtree = self.kdtree_dict[building_name]
+        nodes = self.node_mappings[building_name]
+        
+        # Query for nodes within the early_exit_radius
+        indices = kdtree.query_ball_point([x, y], r=early_exit_radius)
+        
+        if indices:
+            # Find the closest node among the ones within the radius
+            min_distance = float('inf')
+            nearest_node = None
+            for idx in indices:
+                node = nodes[idx]
+                distance = math.sqrt((node.x - x) ** 2 + (node.y - y) ** 2)
+                if distance < min_distance:
+                    min_distance = distance
+                    nearest_node = node
+                    # Early exit if distance is zero
+                    if distance == 0:
+                        break
+            print(f"Nearest Node Found within {early_exit_radius} radius: ({nearest_node.x}, {nearest_node.y}), Distance: {min_distance:.4f}")
+            return nearest_node
+        else:
+            # If no nodes found within the radius, perform a nearest neighbor search
+            distance, index = kdtree.query([x, y], k=1)
+            nearest_node = nodes[index]
+            print(f"Nearest Node Found: ({nearest_node.x}, {nearest_node.y}), Distance: {distance:.4f}")
+            return nearest_node
 
     def plot_outdoor(self, step_delay=0.00001, show_incrementally=True, path_nodes=None):
         """
         Plot the largest connected component of the outdoor section and highlight a specified path.
-
+        
         Parameters:
         - step_delay (float): Delay in seconds between plotting steps (for iterative visualization).
         - show_incrementally (bool): Whether to show the plot incrementally.

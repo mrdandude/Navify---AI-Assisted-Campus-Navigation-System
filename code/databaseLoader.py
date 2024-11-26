@@ -5,8 +5,8 @@ from graph import Node, Edge
 
 class DatabaseInitiator:
     def __init__(self):
-        self.nodes_path = 'data/nodes.osm'
-        self.edges_path = 'data/ways.osm'
+        self.nodes_path = 'Code/data/nodes.osm'
+        self.edges_path = 'Code/data/ways.osm'
 
         # Load nodes
         self.nodes, self.outdoor_entrance_dict = self.parse_nodes(self.nodes_path)

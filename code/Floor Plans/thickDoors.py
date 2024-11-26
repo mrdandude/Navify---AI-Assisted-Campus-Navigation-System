@@ -6,7 +6,7 @@ import os
 import pickle
 
 # File paths for the uploaded images and detections
-floorplan_image_path = "Code/code/Floor Plans/DeathStarFirstFloor.png"
+floorplan_image_path = "Code/data/floor_plans/DeathStarFirstFloor.png"
 detections_file_path = "detections.pkl"  # File to save/load detections
 
 def load_image(file_path):

@@ -14,7 +14,7 @@ class WeightCalculator:
         self.crime_factor = 1
         self.database = database
         self.flow_data_collector = flowDataRetriever(database) # Precompute the what edges are affected by flows
-        self.crime_multipliers = calculate_edge_multipliers(database.get_edges("Outdoor"))
+        self.crime_multipliers = calculate_edge_multipliers(database.get_edges())
     def reset_weights(self):
         for edge in self.database.get_all_edges():
             edge.weight = edge.baseline_weight
@@ -33,7 +33,7 @@ class WeightCalculator:
         if transport_mode == False:
             return 
         elif transport_mode == True: # We are biking
-            for edge in self.database.get_edges("Outdoor"): 
+            for edge in self.database.get_edges(): 
                 edge.weight *= self.biking_factor
             return
 
@@ -46,7 +46,7 @@ class WeightCalculator:
 
     def update_weather_weights(self):
         current_wind_speed_10m, current_wind_direction_10m, current_precipitation = get_weather_data(121.75412639535978, 38.54100201651368)
-        for edge in self.database.get_edges("Outdoor"):
+        for edge in self.database.get_edges():
             node1_x, node1_y = edge.node1.x, edge.node1.y
             node2_x, node2_y = edge.node2.x, edge.node2.y
             travel_direction = math.atan2(node2_y - node1_y, node2_x - node1_x)
@@ -74,7 +74,7 @@ class WeightCalculator:
         if not safetyMode:
             return
         # Iterate through all outdoor edges in the database
-        for edge in self.database.get_edges("Outdoor"):
+        for edge in self.database.get_edges():
             crime_multiplier = self.crime_multipliers.get(edge, None)
             if crime_multiplier is not None:
                 edge.weight += self.crime_factor * edge.baseline_weight * crime_multiplier

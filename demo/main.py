@@ -6,6 +6,12 @@ from PIL import Image, ImageTk
 import os
 from tkintermapview import TkinterMapView  # Import TkinterMapView
 
+# Import the backend's find_shortest_path function
+from backend import find_shortest_path
+
+# Define constants for colors
+LIGHT_GREY = "#ECECEC"  # Light grey color
+
 class Application(tk.Tk):
     def __init__(self):
         super().__init__()
@@ -51,38 +57,41 @@ class Application(tk.Tk):
         self.init_main_ui()
 
     def init_main_ui(self):
+        # Use grid layout
+        self.main_frame.columnconfigure(0, weight=1)
+
         # Start position dropdown
-        ttk.Label(self.main_frame, text="Start Position:").pack(pady=5)
+        ttk.Label(self.main_frame, text="Start Position:").grid(row=0, column=0, pady=5)
         self.start_combo = ttk.Combobox(self.main_frame, textvariable=self.start_position, values=self.building_names, state='readonly')
-        self.start_combo.pack()
+        self.start_combo.grid(row=1, column=0, pady=5)
 
         # End position dropdown
-        ttk.Label(self.main_frame, text="End Position:").pack(pady=5)
+        ttk.Label(self.main_frame, text="End Position:").grid(row=2, column=0, pady=5)
         self.end_combo = ttk.Combobox(self.main_frame, textvariable=self.end_position, values=self.building_names, state='readonly')
-        self.end_combo.pack()
+        self.end_combo.grid(row=3, column=0, pady=5)
 
         # Transportation Mode selector
         modes = ["Walking", "Biking"]
-        ttk.Label(self.main_frame, text="Transportation Mode:").pack(pady=5)
+        ttk.Label(self.main_frame, text="Transportation Mode:").grid(row=4, column=0, pady=5)
         frame_mode = ttk.Frame(self.main_frame)
-        frame_mode.pack()
+        frame_mode.grid(row=5, column=0)
         for mode in modes:
             ttk.Radiobutton(frame_mode, text=mode, variable=self.transportation_mode, value=mode).pack(side=tk.LEFT)
 
         # Safe Mode selector
         safe_options = ["On", "Off"]
-        ttk.Label(self.main_frame, text="Safe Mode:").pack(pady=5)
+        ttk.Label(self.main_frame, text="Safe Mode:").grid(row=6, column=0, pady=5)
         frame_safe = ttk.Frame(self.main_frame)
-        frame_safe.pack()
+        frame_safe.grid(row=7, column=0)
         for option in safe_options:
             ttk.Radiobutton(frame_safe, text=option, variable=self.safe_mode, value=option).pack(side=tk.LEFT)
 
         # Next Button
-        ttk.Button(self.main_frame, text="Next", command=self.on_next).pack(pady=15)
+        ttk.Button(self.main_frame, text="Next", command=self.on_next).grid(row=8, column=0, pady=15)
 
         # Status label for displaying messages
         self.status_label = ttk.Label(self.main_frame, text="", foreground="red")
-        self.status_label.pack(pady=5)
+        self.status_label.grid(row=9, column=0, pady=5)
 
     def get_building_names(self):
         """
@@ -158,13 +167,17 @@ class Application(tk.Tk):
         top_frame = ttk.Frame(self.selection_frame)
         top_frame.pack(side=tk.TOP, fill=tk.X)
 
+        # Use grid layout
+        top_frame.columnconfigure(0, weight=1)
+        top_frame.columnconfigure(1, weight=1)
+
         # Text Label
         self.text_label = ttk.Label(top_frame, text="Select start position", font=("Helvetica", 14))
-        self.text_label.pack(side=tk.LEFT, padx=10, pady=10)
+        self.text_label.grid(row=0, column=0, padx=10, pady=10, sticky=tk.E)
 
         # Confirm Button
         self.confirm_button = ttk.Button(top_frame, text="Confirm", command=self.on_confirm, state=tk.DISABLED)
-        self.confirm_button.pack(side=tk.RIGHT, padx=10, pady=10)
+        self.confirm_button.grid(row=0, column=1, padx=10, pady=10, sticky=tk.W)
 
         # Status label for selection messages
         self.selection_status_label = ttk.Label(self.selection_frame, text="", foreground="red")
@@ -181,7 +194,7 @@ class Application(tk.Tk):
         else:
             self.init_canvas()
             self.load_images()
-            self.display_image(0)
+            self.display_image()
 
     def current_building(self):
         return self.start_building if self.current_step == 1 else self.end_building
@@ -199,27 +212,16 @@ class Application(tk.Tk):
         self.map_widget.add_left_click_map_command(self.on_map_click)
 
     def init_canvas(self):
-        # Create a frame to hold the canvas and scrollbar
+        # Create a frame to hold the canvas
         self.canvas_frame = ttk.Frame(self.selection_frame)
         self.canvas_frame.pack(fill="both", expand=True)
 
-        # Create a canvas
-        self.canvas = tk.Canvas(self.canvas_frame, bg="grey")
-        self.canvas.pack(side=tk.LEFT, fill="both", expand=True)
+        # Create a canvas with light grey background
+        self.canvas = tk.Canvas(self.canvas_frame, bg=LIGHT_GREY)
+        self.canvas.pack(fill="both", expand=True)
 
-        # Add a vertical scrollbar to the canvas
-        self.v_scrollbar = ttk.Scrollbar(self.canvas_frame, orient="vertical", command=self.canvas.yview)
-        self.v_scrollbar.pack(side=tk.RIGHT, fill="y")
-        self.canvas.configure(yscrollcommand=self.v_scrollbar.set)
-
-        # Add a horizontal scrollbar to the canvas
-        self.h_scrollbar = ttk.Scrollbar(self.selection_frame, orient="horizontal", command=self.canvas.xview)
-        self.h_scrollbar.pack(side=tk.BOTTOM, fill="x")
-        self.canvas.configure(xscrollcommand=self.h_scrollbar.set)
-
-        # Bind the canvas to mouse scroll events
+        # Bind the canvas to configure events
         self.canvas.bind("<Configure>", self.on_canvas_configure)
-        self.canvas.bind("<MouseWheel>", self.on_mousewheel)
 
         # Initialize marker
         self.marker = None
@@ -229,17 +231,11 @@ class Application(tk.Tk):
         self.canvas.bind("<Button-1>", self.on_click)
 
     def on_canvas_configure(self, event):
-        # Update scroll region
-        self.canvas.configure(scrollregion=self.canvas.bbox("all"))
-
-    def on_mousewheel(self, event):
-        # Scroll canvas with mouse wheel
-        if event.state & 0x0001:
-            # If Shift key is held, scroll horizontally
-            self.canvas.xview_scroll(-1 * int(event.delta / 120), "units")
-        else:
-            # Scroll vertically
-            self.canvas.yview_scroll(-1 * int(event.delta / 120), "units")
+        # Update the canvas size
+        canvas_width = event.width
+        canvas_height = event.height
+        # Resize the image to fit the canvas
+        self.update_image_size(canvas_width, canvas_height)
 
     def load_images(self):
         """
@@ -253,37 +249,21 @@ class Application(tk.Tk):
             self.on_close()
             return
         try:
-            img = Image.open(image_path)
-
-            # Resize image if too large
-            max_width, max_height = self.canvas.winfo_width(), self.canvas.winfo_height()
-            if max_width == 1 or max_height == 1:
-                # If window is not yet fully initialized, set default max size
-                max_width, max_height = 800, 600
-
-            img.thumbnail((max_width, max_height), Image.LANCZOS)
-
-            photo = ImageTk.PhotoImage(img)
-            self.loaded_images.append(img)        # Keep the Image object open
-            self.photo_images.append(photo)       # Keep the PhotoImage object referenced
+            self.original_image = Image.open(image_path)
         except Exception as e:
             self.show_error(f"Failed to load '{building_name}.png': {e}")
             self.on_close()
             return
 
-    def display_image(self, index):
+    def display_image(self):
         """
-        Displays the image at the specified index.
+        Displays the image on the canvas.
         """
         self.canvas.delete("all")  # Clear previous image and markers
-        if index < 0 or index >= len(self.photo_images):
-            self.show_error(f"Image index {index} is out of range.")
-            return
-        img = self.photo_images[index]
-
         # Display the image on the canvas
-        self.canvas_image = self.canvas.create_image(0, 0, anchor=tk.NW, image=img)
-        self.canvas.config(scrollregion=self.canvas.bbox("all"))
+        canvas_width = self.canvas.winfo_width()
+        canvas_height = self.canvas.winfo_height()
+        self.update_image_size(canvas_width, canvas_height)
         self.marker = None
         self.selected_position = None
         self.confirm_button.config(state=tk.DISABLED)
@@ -293,32 +273,78 @@ class Application(tk.Tk):
         elif self.current_step == 2:
             self.text_label.config(text="Select end position")
 
+    def update_image_size(self, canvas_width, canvas_height):
+        # Ensure canvas dimensions are valid
+        if canvas_width <= 0 or canvas_height <= 0:
+            # Skip resizing if canvas dimensions are invalid
+            return
+
+        # Resize the image to fit the canvas, maintaining aspect ratio
+        img_ratio = self.original_image.width / self.original_image.height
+        canvas_ratio = canvas_width / canvas_height
+
+        if img_ratio > canvas_ratio:
+            # Image is wider relative to canvas
+            new_width = canvas_width
+            new_height = int(canvas_width / img_ratio)
+        else:
+            # Image is taller relative to canvas
+            new_height = canvas_height
+            new_width = int(canvas_height * img_ratio)
+
+        # Ensure new dimensions are valid
+        if new_width <= 0 or new_height <= 0:
+            return  # Skip resizing if calculated dimensions are invalid
+
+        # Resize and display the image
+        self.displayed_image = self.original_image.resize((new_width, new_height), Image.Resampling.LANCZOS)
+        self.photo_image = ImageTk.PhotoImage(self.displayed_image)
+
+        # Center the image on the canvas
+        self.canvas.delete("all")
+        self.canvas_image = self.canvas.create_image(canvas_width // 2, canvas_height // 2, anchor=tk.CENTER, image=self.photo_image)
+        self.canvas.config(scrollregion=self.canvas.bbox("all"))
+        # Keep a reference to the image to prevent garbage collection
+        self.canvas.image = self.photo_image
+
     def on_click(self, event):
         """
         Handles click events on the image canvas.
         Places or moves a marker and stores the relative position.
         """
-        x = self.canvas.canvasx(event.x)
-        y = self.canvas.canvasy(event.y)
-        img = self.photo_images[0]  # Always index 0 since we display one image at a time
-        img_width = img.width()
-        img_height = img.height()
+        x = event.x
+        y = event.y
+        canvas_width = self.canvas.winfo_width()
+        canvas_height = self.canvas.winfo_height()
 
-        # Calculate relative coordinates
-        rel_x = x / img_width  # Relative X-coordinate (0.0 to 1.0)
-        rel_y = y / img_height  # Relative Y-coordinate (0.0 to 1.0)
+        # Get the position of the image on the canvas
+        img_x0 = (canvas_width - self.displayed_image.width) // 2
+        img_y0 = (canvas_height - self.displayed_image.height) // 2
 
-        # Store the relative coordinates
-        self.selected_position = (rel_x, rel_y)
-        self.confirm_button.config(state=tk.NORMAL)
+        # Check if the click is within the image
+        if img_x0 <= x <= img_x0 + self.displayed_image.width and img_y0 <= y <= img_y0 + self.displayed_image.height:
+            # Adjust x and y to be relative to the image
+            img_x = x - img_x0
+            img_y = y - img_y0
 
-        # Remove existing marker
-        if self.marker:
-            self.canvas.delete(self.marker)
+            # Calculate relative coordinates
+            rel_x = img_x / self.displayed_image.width
+            rel_y = img_y / self.displayed_image.height
 
-        # Draw new marker (a red circle)
-        r = 5  # radius
-        self.marker = self.canvas.create_oval(x - r, y - r, x + r, y + r, fill="red", outline="")
+            # Store the relative coordinates
+            self.selected_position = (rel_x, rel_y)
+            self.confirm_button.config(state=tk.NORMAL)
+
+            # Remove existing marker
+            if self.marker:
+                self.canvas.delete(self.marker)
+
+            # Draw new marker (a red circle)
+            r = 5  # radius
+            self.marker = self.canvas.create_oval(x - r, y - r, x + r, y + r, fill="red", outline="")
+        else:
+            # Click is outside the image
+            self.show_error("Please click inside the image.")
 
     def on_map_click(self, coords):
         """
@@ -414,10 +440,20 @@ class Application(tk.Tk):
                 start_building, start_pos = self.click_positions[0]
                 end_building, end_pos = self.click_positions[1]
 
-                from backend import find_shortest_path
+                # Retrieve user selections for transport mode and safety mode
+                transport_mode = self.transportation_mode.get()
+                safety_mode = self.safe_mode.get()
 
-                # Call the find_shortest_path function
-                path_result = find_shortest_path(start_building, *start_pos, end_building, *end_pos)
+                # Convert selections to boolean flags expected by the WeightCalculator
+                transport_mode_flag = True if transport_mode == "Biking" else False
+                safety_mode_flag = True if safety_mode == "On" else False
+
+                # Call the find_shortest_path function with additional parameters
+                path_result = find_shortest_path(
+                    start_building, *start_pos, end_building, *end_pos,
+                    transport_mode=transport_mode_flag,
+                    safety_mode=safety_mode_flag
+                )
 
                 self.path_result = path_result
                 self.current_step = 3
@@ -445,91 +481,131 @@ class Application(tk.Tk):
         top_frame = ttk.Frame(self.selection_frame)
         top_frame.pack(side=tk.TOP, fill=tk.X)
 
+        # Use grid layout
+        top_frame.columnconfigure(0, weight=1)
+        top_frame.columnconfigure(1, weight=1)
+
         # Status label for displaying messages
         self.display_status_label = ttk.Label(top_frame, text="", foreground="blue")
-        self.display_status_label.pack(side=tk.LEFT, padx=10, pady=10)
+        self.display_status_label.grid(row=0, column=0, padx=10, pady=10, sticky=tk.E)
 
         # Confirm button (Next or Close)
         self.confirm_button = ttk.Button(top_frame, text="Next", command=self.on_next_step)
-        self.confirm_button.pack(side=tk.RIGHT, padx=10, pady=10)
+        self.confirm_button.grid(row=0, column=1, padx=10, pady=10, sticky=tk.W)
         self.confirm_button.config(state=tk.NORMAL)
 
         if path_type == "indoor":
             # Display indoor path image
             path_image = self.path_result["image"]
+            travel_time = self.path_result["travel_time"]
             self.display_indoor_path(path_image)
-            self.show_display_info("Indoor path displayed.")
+            time_str = self.format_travel_time(travel_time)
+            self.show_display_info(f"Indoor path displayed.\nEstimated travel time: {time_str}")
             self.confirm_button.config(text="Close")
         elif path_type == "outdoor":
             # Display outdoor path on map
             path_coords = self.path_result["path"]
+            travel_time = self.path_result["travel_time"]
             self.display_outdoor_path(path_coords)
-            self.show_display_info("Outdoor path displayed.")
+            time_str = self.format_travel_time(travel_time)
+            self.show_display_info(f"Outdoor path displayed.\nEstimated travel time: {time_str}")
             self.confirm_button.config(text="Close")
         elif path_type == "indoor_to_outdoor":
             # Handle indoor to outdoor path
-            self.current_substep = 1  # 1: Indoor, 2: Outdoor
+            self.current_substep = 1  # 1: Indoor, 2: Outdoor, 3: Total Time
             self.indoor_image = self.path_result["indoor_image"]
             self.outdoor_path_coords = self.path_result["outdoor_path"]
+            self.travel_time = self.path_result["total_travel_time"]
 
             # Display indoor path first
             self.display_indoor_path(self.indoor_image)
-            self.show_display_info("Indoor path displayed. Click 'Next' to proceed to outdoor path.")
+            time_str = self.format_travel_time(self.path_result["indoor_travel_time"])
+            self.show_display_info(f"Indoor path displayed.\nEstimated travel time: {time_str}\nClick 'Next' to proceed to outdoor path.")
             self.confirm_button.config(text="Next")
         elif path_type == "outdoor_to_indoor":
             # Handle outdoor to indoor path
-            self.current_substep = 1  # 1: Outdoor, 2: Indoor
+            self.current_substep = 1  # 1: Outdoor, 2: Indoor, 3: Total Time
             self.outdoor_path_coords = self.path_result["outdoor_path"]
             self.indoor_image = self.path_result["indoor_image"]
+            self.travel_time = self.path_result["total_travel_time"]
 
             # Display outdoor path first
             self.display_outdoor_path(self.outdoor_path_coords)
-            self.show_display_info("Outdoor path displayed. Click 'Next' to proceed to indoor path.")
+            time_str = self.format_travel_time(self.path_result["outdoor_travel_time"])
+            self.show_display_info(f"Outdoor path displayed.\nEstimated travel time: {time_str}\nClick 'Next' to proceed to indoor path.")
             self.confirm_button.config(text="Next")
         elif path_type == "indoor_to_indoor":
             # Handle indoor to indoor path
-            self.current_substep = 1  # 1: Indoor start, 2: Outdoor, 3: Indoor end
+            self.current_substep = 1  # 1: Indoor start, 2: Outdoor, 3: Indoor end, 4: Total Time
             self.indoor_image_1 = self.path_result["indoor_image_1"]
             self.outdoor_path_coords = self.path_result["outdoor_path"]
             self.indoor_image_2 = self.path_result["indoor_image_2"]
+            self.travel_time = self.path_result["total_travel_time"]
 
             # Display first indoor path
             self.display_indoor_path(self.indoor_image_1)
-            self.show_display_info("First indoor path displayed. Click 'Next' to proceed to outdoor path.")
+            time_str = self.format_travel_time(self.path_result["indoor_travel_time_1"])
+            self.show_display_info(f"First indoor path displayed.\nEstimated travel time: {time_str}\nClick 'Next' to proceed to outdoor path.")
             self.confirm_button.config(text="Next")
         else:
             self.show_display_info("Unknown path type.")
             self.on_close()
 
     def display_indoor_path(self, image):
-        # Create a frame to hold the canvas and scrollbar
-        self.canvas_frame = ttk.Frame(self.path_frame)
-        self.canvas_frame.pack(fill="both", expand=True)
+        # Create a canvas with light grey background
+        self.canvas = tk.Canvas(self.path_frame, bg=LIGHT_GREY)
+        self.canvas.pack(fill="both", expand=True)
 
-        # Create a canvas
-        self.canvas = tk.Canvas(self.canvas_frame, bg="grey")
-        self.canvas.pack(side=tk.LEFT, fill="both", expand=True)
+        # Store the original image
+        self.original_image = image
 
-        # Add a vertical scrollbar to the canvas
-        self.v_scrollbar = ttk.Scrollbar(self.canvas_frame, orient="vertical", command=self.canvas.yview)
-        self.v_scrollbar.pack(side=tk.RIGHT, fill="y")
-        self.canvas.configure(yscrollcommand=self.v_scrollbar.set)
+        # Bind the canvas to configure events
+        self.canvas.bind("<Configure>", self.on_canvas_configure_path)
 
-        # Add a horizontal scrollbar to the canvas
-        self.h_scrollbar = ttk.Scrollbar(self.path_frame, orient="horizontal", command=self.canvas.xview)
-        self.h_scrollbar.pack(side=tk.BOTTOM, fill="x")
-        self.canvas.configure(xscrollcommand=self.h_scrollbar.set)
+        # Keep a reference to the image to prevent garbage collection
+        self.canvas.image = None
 
-        # Display the image on the canvas
-        self.photo_image = ImageTk.PhotoImage(image)
-        self.canvas_image = self.canvas.create_image(0, 0, anchor=tk.NW, image=self.photo_image)
+    def on_canvas_configure_path(self, event):
+        # Update the canvas size
+        canvas_width = event.width
+        canvas_height = event.height
+        # Resize the image to fit the canvas
+        self.update_path_image_size(canvas_width, canvas_height)
+
+    def update_path_image_size(self, canvas_width, canvas_height):
+        # Ensure canvas dimensions are valid
+        if canvas_width <= 0 or canvas_height <= 0:
+            return  # Skip resizing if dimensions are invalid
+
+        # Resize the image to fit the canvas, maintaining aspect ratio
+        img_ratio = self.original_image.width / self.original_image.height
+        canvas_ratio = canvas_width / canvas_height
+
+        if img_ratio > canvas_ratio:
+            # Image is wider relative to canvas
+            new_width = canvas_width
+            new_height = int(canvas_width / img_ratio)
+        else:
+            # Image is taller relative to canvas
+            new_height = canvas_height
+            new_width = int(canvas_height * img_ratio)
+
+        # Ensure new dimensions are valid
+        if new_width <= 0 or new_height <= 0:
+            return  # Skip resizing if calculated dimensions are invalid
+
+        self.displayed_image = self.original_image.resize((new_width, new_height), Image.Resampling.LANCZOS)
+        self.photo_image = ImageTk.PhotoImage(self.displayed_image)
+
+        # Center the image on the canvas
+        self.canvas.delete("all")
+        self.canvas_image = self.canvas.create_image(canvas_width // 2, canvas_height // 2, anchor=tk.CENTER, image=self.photo_image)
         self.canvas.config(scrollregion=self.canvas.bbox("all"))
-
         # Keep a reference to the image to prevent garbage collection
         self.canvas.image = self.photo_image
 
     def display_outdoor_path(self, path_coords):
-        # Create a map widget
+        # Create a map widget using TkinterMapView
         self.map_widget = TkinterMapView(self.path_frame, corner_radius=0)
         self.map_widget.pack(fill="both", expand=True)
 
@@ -539,28 +615,48 @@ class Application(tk.Tk):
             mid_lat, mid_lon = path_coords[mid_index]
             self.map_widget.set_position(mid_lat, mid_lon)
             self.map_widget.set_zoom(15)
+
+            # Calculate bounding box positions
+            min_lat = min(coord[0] for coord in path_coords)  # Minimum latitude
+            max_lat = max(coord[0] for coord in path_coords)  # Maximum latitude
+            min_lon = min(coord[1] for coord in path_coords)  # Minimum longitude
+            max_lon = max(coord[1] for coord in path_coords)  # Maximum longitude
+
+            # Adjust the map to fit the path
+            self.map_widget.fit_bounding_box((max_lat, min_lon), (min_lat, max_lon))
         else:
+            # Default map position
             self.map_widget.set_position(38.5382, -121.7617)
             self.map_widget.set_zoom(15)
 
         # Create markers for start and end positions
-        start_lat, start_lon = path_coords[0]
-        end_lat, end_lon = path_coords[-1]
+        if path_coords:
+            start_lat, start_lon = path_coords[0]
+            end_lat, end_lon = path_coords[-1]
 
-        self.map_widget.set_marker(start_lat, start_lon, text="Start Position")
-        self.map_widget.set_marker(end_lat, end_lon, text="End Position")
+            self.map_widget.set_marker(start_lat, start_lon, text="Start Position")
+            self.map_widget.set_marker(end_lat, end_lon, text="End Position")
 
         # Create path
-        self.map_widget.set_path([(lat, lon) for lat, lon in path_coords])
-
-        # Adjust the map to fit the path
-        self.map_widget.fit_bounding_box((start_lat, start_lon), (end_lat, end_lon))
+        if path_coords:
+            self.map_widget.set_path([(lat, lon) for lat, lon in path_coords])
 
     def show_display_info(self, message):
         """
         Displays a message in the display status label.
         """
         self.display_status_label.config(text=message, foreground="blue")
+
+    def format_travel_time(self, travel_time_seconds):
+        """
+        Formats the travel time from seconds to minutes and seconds.
+        """
+        minutes = int(travel_time_seconds // 60)
+        seconds = int(travel_time_seconds % 60)
+        if minutes > 0:
+            return f"{minutes} min {seconds} sec"
+        else:
+            return f"{seconds} sec"
 
     def on_next_step(self):
         """
@@ -575,32 +671,49 @@ class Application(tk.Tk):
                 if self.path_result["type"] == "indoor_to_outdoor":
                     # Now display outdoor path
                     self.display_outdoor_path(self.outdoor_path_coords)
-                    self.show_display_info("Outdoor path displayed.")
-                    self.confirm_button.config(text="Close")
+                    time_str = self.format_travel_time(self.path_result["outdoor_travel_time"])
+                    self.show_display_info(f"Outdoor path displayed.\nEstimated travel time: {time_str}\nClick 'Next' to see total travel time.")
+                    self.confirm_button.config(text="Next")
                     self.current_substep += 1
                 elif self.path_result["type"] == "outdoor_to_indoor":
                     # Now display indoor path
                     self.display_indoor_path(self.indoor_image)
-                    self.show_display_info("Indoor path displayed.")
-                    self.confirm_button.config(text="Close")
+                    time_str = self.format_travel_time(self.path_result["indoor_travel_time"])
+                    self.show_display_info(f"Indoor path displayed.\nEstimated travel time: {time_str}\nClick 'Next' to see total travel time.")
+                    self.confirm_button.config(text="Next")
                     self.current_substep += 1
                 elif self.path_result["type"] == "indoor_to_indoor":
                     # Display outdoor path
                     self.display_outdoor_path(self.outdoor_path_coords)
-                    self.show_display_info("Outdoor path displayed. Click 'Next' to proceed to second indoor path.")
+                    time_str = self.format_travel_time(self.path_result["outdoor_travel_time"])
+                    self.show_display_info(f"Outdoor path displayed.\nEstimated travel time: {time_str}\nClick 'Next' to proceed to second indoor path.")
                     self.confirm_button.config(text="Next")
                     self.current_substep += 1
                 else:
                     self.on_close()
             elif self.current_substep == 2:
-                if self.path_result["type"] == "indoor_to_indoor":
+                if self.path_result["type"] == "indoor_to_outdoor":
+                    # Display total travel time
+                    time_str = self.format_travel_time(self.path_result["total_travel_time"])
+                    self.show_display_info(f"Total estimated travel time: {time_str}")
+                    self.confirm_button.config(text="Close")
+                    self.current_substep += 1
+                elif self.path_result["type"] == "outdoor_to_indoor":
+                    # Display total travel time
+                    time_str = self.format_travel_time(self.path_result["total_travel_time"])
+                    self.show_display_info(f"Total estimated travel time: {time_str}")
+                    self.confirm_button.config(text="Close")
+                    self.current_substep += 1
+                elif self.path_result["type"] == "indoor_to_indoor":
                     # Display second indoor path
                     self.display_indoor_path(self.indoor_image_2)
-                    self.show_display_info("Second indoor path displayed.")
-                    self.confirm_button.config(text="Close")
+                    time_str = self.format_travel_time(self.path_result["indoor_travel_time_2"])
+                    self.show_display_info(f"Second indoor path displayed.\nEstimated travel time: {time_str}\nClick 'Next' to see total travel time.")
+                    self.confirm_button.config(text="Next")
                     self.current_substep += 1
                 else:
                     self.on_close()
+            
             else:
                 self.on_close()
         else:

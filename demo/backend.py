@@ -8,46 +8,45 @@ from database import Database
 from graph import Node, Edge
 from astar import AStar
 import math
+import heapq
 
-def find_shortest_path(building1, x1, y1, building2, x2, y2):
+# Import the WeightCalculator
+from weight_calculator import WeightCalculator
+
+def initialize_backend():
+    """
+    Initializes the database and WeightCalculator.
+    """
+    global database, weight_calculator
+    database = load_database()
+    weight_calculator = WeightCalculator(database)
+
+def find_shortest_path(building1, x1, y1, building2, x2, y2, transport_mode, safety_mode):
     """
     Finds the shortest path between two points.
-    - If both points are in the same indoor building, performs indoor pathfinding.
-    - If both points are outdoor, performs outdoor pathfinding.
-    - If transitioning between buildings, finds paths through entrances.
-    
-    Parameters:
-        building1 (str): Name of the starting building.
-        x1 (int or float): X-coordinate or longitude of the starting point.
-        y1 (int or float): Y-coordinate or latitude of the starting point.
-        building2 (str): Name of the ending building.
-        x2 (int or float): X-coordinate or longitude of the ending point.
-        y2 (int or float): Y-coordinate or latitude of the ending point.
-    
-    Returns:
-        dict: Contains the type of path and relevant data.
-    
-    Raises:
-        ValueError: If the pathfinding scenario is unsupported or no path is found.
+    Updates weights based on transport_mode and safety_mode before pathfinding.
     """
+    # Update weights using the WeightCalculator
+    weight_calculator.calculate_weights(transport_mode, safety_mode)
+
     if building1 == building2 and building1 != "Outdoor":
         # Indoor pathfinding within the same building
-        image = find_indoor_path(building1, x1, y1, x2, y2)
-        return {"type": "indoor", "building": building1, "image": image}
+        image, travel_time = find_indoor_path(building1, x1, y1, x2, y2)
+        return {"type": "indoor", "building": building1, "image": image, "travel_time": travel_time}
     elif building1 == building2 == "Outdoor":
         # Outdoor pathfinding
-        path_coords = find_outdoor_path(x1, y1, x2, y2)
-        return {"type": "outdoor", "path": path_coords}
+        path_coords, travel_time = find_outdoor_path(x1, y1, x2, y2, transport_mode)
+        return {"type": "outdoor", "path": path_coords, "travel_time": travel_time}
     elif building1 != building2:
         if building1 != "Outdoor" and building2 == "Outdoor":
             # Indoor to Outdoor
-            return find_indoor_to_outdoor_path(building1, x1, y1, x2, y2)
+            return find_indoor_to_outdoor_path(building1, x1, y1, x2, y2, transport_mode)
         elif building1 == "Outdoor" and building2 != "Outdoor":
             # Outdoor to Indoor
-            return find_outdoor_to_indoor_path(x1, y1, building2, x2, y2)
+            return find_outdoor_to_indoor_path(x1, y1, building2, x2, y2, transport_mode)
         elif building1 != "Outdoor" and building2 != "Outdoor":
             # Indoor to Indoor between different buildings
-            return find_indoor_to_indoor_path(building1, x1, y1, building2, x2, y2)
+            return find_indoor_to_indoor_path(building1, x1, y1, building2, x2, y2, transport_mode)
         else:
             raise ValueError("Unsupported pathfinding scenario.")
     else:
@@ -55,8 +54,9 @@ def find_shortest_path(building1, x1, y1, building2, x2, y2):
 
 def find_indoor_path(building, x1, y1, x2, y2):
     """
-    Finds the shortest path within an indoor building using BFS.
+    Finds the shortest path within an indoor building using Dijkstra's algorithm.
     Overlays the path on the high-resolution image and returns it.
+    Also calculates the travel time.
     """
     # Paths to images
     script_dir = os.path.dirname(os.path.abspath(__file__))
@@ -79,7 +79,7 @@ def find_indoor_path(building, x1, y1, x2, y2):
 
     # Resize the high-resolution image to make it smaller
     max_size = (800, 600)
-    hd_img.thumbnail(max_size, Image.LANCZOS)
+    hd_img.thumbnail(max_size, Image.Resampling.LANCZOS)
     hd_width, hd_height = hd_img.size
 
     # Define start and end positions
@@ -90,29 +90,45 @@ def find_indoor_path(building, x1, y1, x2, y2):
     if processed_pixels[start] == 0 or processed_pixels[end] == 0:
         raise ValueError("Start or end point is on a wall (non-walkable area).")
 
-    # BFS algorithm
-    queue = deque()
-    queue.append(start)
+    # Dijkstra's algorithm
+    heap = []
+    heapq.heappush(heap, (0, start))
     visited = set()
-    visited.add(start)
     came_from = {}
 
-    found = False
-    while queue:
-        current = queue.popleft()
+    distances = {start: 0}
+
+    while heap:
+        current_distance, current = heapq.heappop(heap)
+
+        if current in visited:
+            continue
+
+        visited.add(current)
+
         if current == end:
-            found = True
             break
 
         for neighbor in get_neighbors(current, processed_width, processed_height):
             if neighbor in visited:
                 continue
             if processed_pixels[neighbor] == 255:  # White pixel (walkable)
-                queue.append(neighbor)
-                visited.add(neighbor)
-                came_from[neighbor] = current
+                # Calculate distance to neighbor
+                dx = neighbor[0] - current[0]
+                dy = neighbor[1] - current[1]
+                if dx != 0 and dy != 0:
+                    # Diagonal move
+                    distance = math.sqrt(2)
+                else:
+                    # Orthogonal move
+                    distance = 1
+                new_distance = current_distance + distance
+                if neighbor not in distances or new_distance < distances[neighbor]:
+                    distances[neighbor] = new_distance
+                    heapq.heappush(heap, (new_distance, neighbor))
+                    came_from[neighbor] = current
 
-    if not found:
+    if end not in distances:
         raise ValueError("No path found between the start and end points.")
 
     # Reconstruct path
@@ -123,6 +139,25 @@ def find_indoor_path(building, x1, y1, x2, y2):
         current = came_from[current]
     path.append(start)
     path.reverse()
+
+    # Calculate total distance in pixels
+    total_distance_pixels = 0
+    for i in range(1, len(path)):
+        dx = path[i][0] - path[i - 1][0]
+        dy = path[i][1] - path[i - 1][1]
+        if dx != 0 and dy != 0:
+            # Diagonal move
+            distance = math.sqrt(2)
+        else:
+            # Orthogonal move
+            distance = 1
+        total_distance_pixels += distance
+
+    # Convert pixels to meters (15 pixels = 1 meter)
+    total_distance_meters = total_distance_pixels / 15
+
+    # Walking speed is 1.4 m/s
+    travel_time_seconds = total_distance_meters / 1.4
 
     # Map path to high-resolution image coordinates
     # Assuming both images are of the same aspect ratio and aligned
@@ -158,16 +193,14 @@ def find_indoor_path(building, x1, y1, x2, y2):
         fill="blue", outline="black", width=2
     )
 
-    return hd_img_with_path
+    return hd_img_with_path, travel_time_seconds
 
-def find_outdoor_path(lon1, lat1, lon2, lat2):
+def find_outdoor_path(lon1, lat1, lon2, lat2, transport_mode):
     """
     Finds the shortest path between two outdoor points using the A* algorithm.
     Returns a list of (latitude, longitude) tuples representing the path.
+    Also calculates the travel time.
     """
-    # Load the database
-    database = load_database()
-
     # Get the outdoor adjacency list
     adjacency_list = database.get_outdoor_adjacency_list()
 
@@ -186,15 +219,30 @@ def find_outdoor_path(lon1, lat1, lon2, lat2):
     # Extract the coordinates from the nodes
     path_coords = [(node.y, node.x) for node in path_nodes]  # (latitude, longitude)
 
-    return path_coords  # Return the path coordinates for the UI to handle
+    # Calculate total distance
+    total_distance_meters = 0
+    for i in range(1, len(path_coords)):
+        lat1, lon1 = path_coords[i - 1]
+        lat2, lon2 = path_coords[i]
+        distance = haversine_distance((lat1, lon1), (lat2, lon2)) * 1000  # Convert km to meters
+        total_distance_meters += distance
 
-def find_indoor_to_outdoor_path(building, x1, y1, lon2, lat2):
+    # Determine speed based on transport mode
+    if transport_mode:
+        # Biking speed (e.g., 5 m/s)
+        speed = 5.0
+    else:
+        # Walking speed
+        speed = 1.4
+
+    travel_time_seconds = total_distance_meters / speed
+
+    return path_coords, travel_time_seconds
+
+def find_indoor_to_outdoor_path(building, x1, y1, lon2, lat2, transport_mode):
     """
     Finds a path from an indoor location to an outdoor location through entrances.
     """
-    # Load the database
-    database = load_database()
-
     # Get entrances
     indoor_entrances = database.indoor_entrance_dict[building]
     outdoor_entrances = database.outdoor_entrance_dict[building]
@@ -212,22 +260,27 @@ def find_indoor_to_outdoor_path(building, x1, y1, lon2, lat2):
     for idx, indoor_entrance in enumerate(indoor_entrances_sorted):
         try:
             # Find indoor path to entrance
-            indoor_path_image = find_indoor_path(building, x1, y1, indoor_entrance[0], indoor_entrance[1])
+            indoor_path_image, indoor_travel_time = find_indoor_path(building, x1, y1, indoor_entrance[0], indoor_entrance[1])
 
             # Corresponding outdoor entrance
             entrance_index = indoor_entrances.index(indoor_entrance)
             outdoor_entrance = outdoor_entrances[entrance_index]
 
             # Find outdoor path from entrance to destination
-            outdoor_path_coords = find_outdoor_path(
-                outdoor_entrance[0], outdoor_entrance[1], lon2, lat2
+            outdoor_path_coords, outdoor_travel_time = find_outdoor_path(
+                outdoor_entrance[0], outdoor_entrance[1], lon2, lat2, transport_mode
             )
+
+            total_travel_time = indoor_travel_time + outdoor_travel_time
 
             return {
                 "type": "indoor_to_outdoor",
                 "building": building,
                 "indoor_image": indoor_path_image,
-                "outdoor_path": outdoor_path_coords
+                "outdoor_path": outdoor_path_coords,
+                "indoor_travel_time": indoor_travel_time,
+                "outdoor_travel_time": outdoor_travel_time,
+                "total_travel_time": total_travel_time
             }
         except Exception as e:
             # If no path found to this entrance, try the next one
@@ -236,13 +289,10 @@ def find_indoor_to_outdoor_path(building, x1, y1, lon2, lat2):
     # If no path found through any entrance
     raise ValueError("No path found from indoor location to outdoor destination through any entrance.")
 
-def find_outdoor_to_indoor_path(lon1, lat1, building, x2, y2):
+def find_outdoor_to_indoor_path(lon1, lat1, building, x2, y2, transport_mode):
     """
     Finds a path from an outdoor location to an indoor location through entrances.
     """
-    # Load the database
-    database = load_database()
-
     # Get entrances
     outdoor_entrances = database.outdoor_entrance_dict[building]
     indoor_entrances = database.indoor_entrance_dict[building]
@@ -260,8 +310,8 @@ def find_outdoor_to_indoor_path(lon1, lat1, building, x2, y2):
     for idx, outdoor_entrance in enumerate(outdoor_entrances_sorted):
         try:
             # Find outdoor path to entrance
-            outdoor_path_coords = find_outdoor_path(
-                lon1, lat1, outdoor_entrance[0], outdoor_entrance[1]
+            outdoor_path_coords, outdoor_travel_time = find_outdoor_path(
+                lon1, lat1, outdoor_entrance[0], outdoor_entrance[1], transport_mode
             )
 
             # Corresponding indoor entrance
@@ -269,28 +319,30 @@ def find_outdoor_to_indoor_path(lon1, lat1, building, x2, y2):
             indoor_entrance = indoor_entrances[entrance_index]
 
             # Find indoor path from entrance to destination
-            indoor_path_image = find_indoor_path(building, indoor_entrance[0], indoor_entrance[1], x2, y2)
+            indoor_path_image, indoor_travel_time = find_indoor_path(building, indoor_entrance[0], indoor_entrance[1], x2, y2)
+
+            total_travel_time = outdoor_travel_time + indoor_travel_time
 
             return {
                 "type": "outdoor_to_indoor",
                 "building": building,
                 "outdoor_path": outdoor_path_coords,
-                "indoor_image": indoor_path_image
+                "indoor_image": indoor_path_image,
+                "outdoor_travel_time": outdoor_travel_time,
+                "indoor_travel_time": indoor_travel_time,
+                "total_travel_time": total_travel_time
             }
         except Exception as e:
-            # If no path found to this entrance, try the next one
+            # If no path found through this entrance, try the next one
             continue
 
     # If no path found through any entrance
     raise ValueError("No path found from outdoor location to indoor destination through any entrance.")
 
-def find_indoor_to_indoor_path(building1, x1, y1, building2, x2, y2):
+def find_indoor_to_indoor_path(building1, x1, y1, building2, x2, y2, transport_mode):
     """
     Finds a path from an indoor location in one building to an indoor location in another building.
     """
-    # Load the database
-    database = load_database()
-
     # Get entrances for both buildings
     indoor_entrances_1 = database.indoor_entrance_dict[building1]
     outdoor_entrances_1 = database.outdoor_entrance_dict[building1]
@@ -309,7 +361,7 @@ def find_indoor_to_indoor_path(building1, x1, y1, building2, x2, y2):
             distance = haversine_distance((outdoor_ent1[1], outdoor_ent1[0]), (outdoor_ent2[1], outdoor_ent2[0]))
             entrance_pairs.append(((indoor_ent1, outdoor_ent1, idx1), (indoor_ent2, outdoor_ent2, idx2), distance))
 
-    # Sort entrance pairs by total estimated distance (indoor to entrance + outdoor between entrances + entrance to indoor)
+    # Sort entrance pairs by total estimated distance (indoor to entrance + outdoor between entrances + entrance to indoor end)
     entrance_pairs_sorted = sorted(
         entrance_pairs,
         key=lambda pair: (
@@ -323,15 +375,17 @@ def find_indoor_to_indoor_path(building1, x1, y1, building2, x2, y2):
     for (indoor_ent1, outdoor_ent1, idx1), (indoor_ent2, outdoor_ent2, idx2), _ in entrance_pairs_sorted:
         try:
             # Indoor path from start to entrance in building1
-            indoor_path_image_1 = find_indoor_path(building1, x1, y1, indoor_ent1[0], indoor_ent1[1])
+            indoor_path_image_1, indoor_travel_time_1 = find_indoor_path(building1, x1, y1, indoor_ent1[0], indoor_ent1[1])
 
             # Outdoor path from entrance of building1 to entrance of building2
-            outdoor_path_coords = find_outdoor_path(
-                outdoor_ent1[0], outdoor_ent1[1], outdoor_ent2[0], outdoor_ent2[1]
+            outdoor_path_coords, outdoor_travel_time = find_outdoor_path(
+                outdoor_ent1[0], outdoor_ent1[1], outdoor_ent2[0], outdoor_ent2[1], transport_mode
             )
 
             # Indoor path from entrance to end in building2
-            indoor_path_image_2 = find_indoor_path(building2, indoor_ent2[0], indoor_ent2[1], x2, y2)
+            indoor_path_image_2, indoor_travel_time_2 = find_indoor_path(building2, indoor_ent2[0], indoor_ent2[1], x2, y2)
+
+            total_travel_time = indoor_travel_time_1 + outdoor_travel_time + indoor_travel_time_2
 
             return {
                 "type": "indoor_to_indoor",
@@ -339,7 +393,11 @@ def find_indoor_to_indoor_path(building1, x1, y1, building2, x2, y2):
                 "building2": building2,
                 "indoor_image_1": indoor_path_image_1,
                 "outdoor_path": outdoor_path_coords,
-                "indoor_image_2": indoor_path_image_2
+                "indoor_image_2": indoor_path_image_2,
+                "indoor_travel_time_1": indoor_travel_time_1,
+                "outdoor_travel_time": outdoor_travel_time,
+                "indoor_travel_time_2": indoor_travel_time_2,
+                "total_travel_time": total_travel_time
             }
         except Exception as e:
             # If no path found through this pair, try the next one
@@ -371,6 +429,7 @@ def euclidean_distance(p1, p2):
 def haversine_distance(coord1, coord2):
     """
     Calculates the Haversine distance between two (lat, lon) coordinates.
+    Returns distance in kilometers.
     """
     lat1, lon1 = coord1
     lat2, lon2 = coord2
@@ -386,17 +445,20 @@ def haversine_distance(coord1, coord2):
 
 def get_neighbors(position, width, height):
     """
-    Retrieves 4-connected neighbors for BFS.
+    Retrieves 8-connected neighbors for Dijkstra's algorithm.
     """
     x, y = position
     neighbors = []
-    # 4-connected neighbors (up, down, left, right)
-    if x > 0:
-        neighbors.append((x - 1, y))
-    if x < width - 1:
-        neighbors.append((x + 1, y))
-    if y > 0:
-        neighbors.append((x, y - 1))
-    if y < height - 1:
-        neighbors.append((x, y + 1))
+    # 8-connected neighbors (including diagonals)
+    for dx in [-1, 0, 1]:
+        for dy in [-1, 0, 1]:
+            if dx == 0 and dy == 0:
+                continue
+            nx = x + dx
+            ny = y + dy
+            if 0 <= nx < width and 0 <= ny < height:
+                neighbors.append((nx, ny))
     return neighbors
+
+# Initialize the backend when the module is loaded
+initialize_backend()

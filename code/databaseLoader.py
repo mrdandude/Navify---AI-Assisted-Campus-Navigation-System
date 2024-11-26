@@ -11,16 +11,13 @@ class DatabaseInitiator:
         self.edges_path = 'Code/data/ways.osm'
 
         # Load nodes
-        self.nodes, self.outdoor_entrance_dict = self.parse_nodes(self.nodes_path)
+        self.nodes = self.parse_nodes(self.nodes_path)
 
-        # Load edges and create adjacency list
-        self.adjacency_list = self.parse_edges(self.edges_path, self.nodes)
+        # Load edges and create outdoor adjacency list
+        self.outdoor_adjacency_list = self.parse_edges(self.edges_path, self.nodes)
 
         # Keep only the largest connected component
-        self.adjacency_list = self.filter_largest_component(self.adjacency_list)
-
-        # Create corresponding nodes mapping (nodes mapped to None)
-        self.corresponding_node = self.create_corresponding_nodes(self.outdoor_entrance_dict)
+        self.outdoor_adjacency_list = self.filter_largest_component(self.outdoor_adjacency_list)
 
         # Create the database
         self.database = self.create_database()
@@ -30,6 +27,9 @@ class DatabaseInitiator:
 
     @staticmethod
     def compute_time(node1, node2):
+        """
+        Computes the walking time between two nodes based on their geographic coordinates.
+        """
         R = 6371000  # Radius of the Earth in meters
         lat1 = math.radians(node1.y)
         lon1 = math.radians(node1.x)
@@ -45,10 +45,18 @@ class DatabaseInitiator:
         return distance / walking_speed
 
     def parse_nodes(self, filename):
+        """
+        Parses the nodes.osm file to extract node information.
+
+        Parameters:
+            filename (str): Path to the nodes.osm file.
+
+        Returns:
+            dict: Maps node IDs to Node instances.
+        """
         tree = ET.parse(filename)
         root = tree.getroot()
         nodes = {}
-        outdoor_entrance_dict = {}
 
         for node_elem in root.findall('node'):
             node_id = int(node_elem.get('id'))
@@ -67,16 +75,27 @@ class DatabaseInitiator:
             # Add node to the nodes dictionary
             nodes[node_id] = node
 
-            # For nodes that are part of a building, include them in outdoor_entrance_dict
-            if building_id != 'Outdoor':
-                outdoor_entrance_dict.setdefault(building_id, []).append(node)
+            # **Removed:** Previously, nodes belonging to buildings were added to outdoor_entrance_dict.
+            # Now, entrance dictionaries are managed separately.
+            # if building_id != 'Outdoor':
+            #     outdoor_entrance_dict.setdefault(building_id, []).append(node)
 
-        return nodes, outdoor_entrance_dict
+        return nodes
 
     def parse_edges(self, filename, nodes):
+        """
+        Parses the ways.osm file to extract edge information and build the outdoor adjacency list.
+
+        Parameters:
+            filename (str): Path to the ways.osm file.
+            nodes (dict): Maps node IDs to Node instances.
+
+        Returns:
+            dict: Outdoor adjacency list mapping Node instances to lists of (neighbor_node, Edge) tuples.
+        """
         tree = ET.parse(filename)
         root = tree.getroot()
-        adjacency_list = {}  # 'Outdoor' adjacency list
+        adjacency_list = {}  # Single outdoor adjacency list
 
         for way_elem in root.findall('way'):
             node_refs = [int(nd_elem.get('ref')) for nd_elem in way_elem.findall('nd')]
@@ -98,6 +117,18 @@ class DatabaseInitiator:
         return adjacency_list
 
     def dfs(self, node, adjacency_list, visited, component_nodes):
+        """
+        Performs Depth-First Search to find all nodes in the connected component.
+
+        Parameters:
+            node (Node): The starting node for DFS.
+            adjacency_list (dict): The adjacency list.
+            visited (set): Set of visited nodes.
+            component_nodes (list): List to store nodes in the current component.
+
+        Returns:
+            int: Size of the connected component.
+        """
         stack = [node]
         visited.add(node)
         size = 0
@@ -142,39 +173,45 @@ class DatabaseInitiator:
 
         return filtered_adjacency_list
 
-    def create_corresponding_nodes(self, outdoor_entrance_dict):
-        """
-        Creates a mapping for nodes that are part of a building, mapping them to None.
-        """
-        corresponding_node = {}
-
-        for building_id, nodes in outdoor_entrance_dict.items():
-            for node in nodes:
-                corresponding_node[node] = None  # No corresponding node yet
-
-        return corresponding_node
-
     def create_database(self):
-        # Initialize the Database with the outdoor adjacency list
-        database = Database(
-            adjacency_dict={},  # Will add adjacency lists later
-            indoor_entrance_dict={},  # Empty since we have no indoor entrances yet
-            outdoor_entrance_dict=self.outdoor_entrance_dict,
-            corresponding_node=self.corresponding_node
-        )
+        """
+        Initializes the Database with the outdoor adjacency list and empty entrance dictionaries.
 
-        # Add the 'Outdoor' adjacency list to the database using add_adjacency_list
-        database.add_adjacency_list(self.adjacency_list, 'Outdoor')
+        Returns:
+            Database: An instance of the Database class.
+        """
+        # Initialize the Database with the outdoor adjacency list and empty entrance dictionaries
+        database = Database(
+            outdoor_adjacency_list=self.outdoor_adjacency_list,
+            indoor_entrance_dict={},   # To be populated later
+            outdoor_entrance_dict={}   # To be populated later
+        )
 
         return database
 
     def print_summary(self):
+        """
+        Prints a summary of the loaded data.
+        """
         print("Database has been successfully created.")
-        total_nodes = len(self.database.adjacency_dict['Outdoor'])
-        total_edges = sum(len(neighbors) for neighbors in self.database.adjacency_dict['Outdoor'].values()) // 2  # Divide by 2 for undirected graph
+        total_nodes = len(self.database.outdoor_adjacency_list)
+        total_edges = sum(len(neighbors) for neighbors in self.database.outdoor_adjacency_list.values()) // 2  # Divide by 2 for undirected graph
         print(f"Total nodes in the largest component: {total_nodes}")
         print(f"Total edges in the largest component: {total_edges}")
-        print(f"Number of building nodes in outdoor_entrance_dict: {sum(len(nodes) for nodes in self.database.outdoor_entrance_dict.values())}")
+        print(f"Number of buildings with entrances: {len(self.database.outdoor_entrance_dict)}")
 
     def get_database(self):
+        """
+        Returns the initialized Database instance.
+
+        Returns:
+            Database: The initialized Database.
+        """
         return self.database
+
+
+# Example usage
+if __name__ == "__main__":
+    initiator = DatabaseInitiator()
+    db = initiator.get_database()
+    initiator.print_summary()

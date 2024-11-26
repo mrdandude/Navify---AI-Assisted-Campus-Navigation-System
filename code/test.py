@@ -13,7 +13,7 @@ import cv2
 import numpy as np
 import pickle
 import joblib
-from entrance_mapper import map_entrances_to_nodes
+from entranceProjector import project_entrances
 
 # node1 = Node(0, 0, False, "MU")
 # node3 = Node(1, 1, False, "MU") 
@@ -138,68 +138,44 @@ def preprocess_image_to_binary(image):
 # filename: main.py
 
 def main():
-    # Read the images
-    MU_image = cv2.imread("Code/CutImages/Memorial Union.png")
-    Walker_image = cv2.imread("Code/CutImages/Walker Hall.png")
-
-    # Check if images are loaded correctly
-    if MU_image is None:
-        print("Error: Memorial Union image not found or unable to read.")
-        return
-    if Walker_image is None:
-        print("Error: Walker Hall image not found or unable to read.")
-        return
-
-    # Preprocess the images to binary numpy arrays
-    MU_binary_array = preprocess_image_to_binary(MU_image)
-    Walker_binary_array = preprocess_image_to_binary(Walker_image)
-
-    a = time.time()
-    # Create adjacency lists using the binary numpy arrays
-    MU_adj_list = create_adjacency_list(MU_binary_array, buildingName="Memorial Union")
-    Walker_adj_list = create_adjacency_list(Walker_binary_array, buildingName="Walker Hall")
-    b = time.time()
-    print(b-a)
     # Initialize the database
     data = DatabaseInitiator()
     database = data.get_database()
-    c = time.time()
-    print(c-b)
-
-    # Add adjacency lists for buildings
-    database.add_adjacency_list(MU_adj_list, "Memorial Union")
-    database.add_adjacency_list(Walker_adj_list, "Walker Hall")
-    d = time.time()
-    print(d-c)
 
     buildings = [
         {
             "name": "Memorial Union",
-            "floor_plan_image_path": "Code/CutImages/Memorial Union.png"
+            "floor_plan_image_path": "Code/CroppedImages/MUFirstFloor.png"
         },
         {
             "name": "Walker Hall",
-            "floor_plan_image_path": "Code/CutImages/Walker Hall.png"
+            "floor_plan_image_path": "Code/CroppedImages/WalkerHallFirstFloor.png"
         }
     ]
+
     for building in buildings:
         building_name = building["name"]
         floor_plan_image_path = building["floor_plan_image_path"]
-        map_entrances_to_nodes(database, building_name, floor_plan_image_path)
-    e = time.time()
-    print(e-d)
-    print(database.outdoor_entrance_dict["Memorial Union"][0].x, database.outdoor_entrance_dict["Memorial Union"][0].y)
-    print(database.indoor_entrance_dict["Memorial Union"][0].x, database.indoor_entrance_dict["Memorial Union"][0].y)
+        try:
+            project_entrances(database, building_name, floor_plan_image_path)
+            print(f"Successfully processed entrances for '{building_name}'.")
+        except Exception as e:
+            print(f"Error processing entrances for '{building_name}': {e}")
 
-    final_pickle_filepath = "MemorialAdj.pkl"
     try:
-        with open(final_pickle_filepath, "wb") as f:
-            joblib.dump(MU_adj_list, f)
-        print(f"Final database has been saved to '{final_pickle_filepath}'.")
+        database.scale_indoor_entrances_for_building("Walker Hall", 0.6)
+        print(f"Scaled indoor entrances for 'Walker Hall' by a factor of 0.6.")
+    except ValueError as ve:
+        print(f"Error scaling entrances: {ve}")
+
+    # Save the database object using pickle
+    output_file = "database.pkl"
+    try:
+        with open(output_file, "wb") as f:
+            pickle.dump(database, f)
+        print(f"Database saved successfully to '{output_file}'.")
     except Exception as e:
-        print(f"Error saving final database to pickle: {e}")
-    f = time.time()
-    print(f-e)
+        print(f"Error saving database: {e}")
 
 if __name__ == "__main__":
     main()

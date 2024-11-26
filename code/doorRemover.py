@@ -310,7 +310,7 @@ def door_remover(image):
         return None, None
     
 # Load the original image
-floorplan_image_path = "Code/CroppedImages/MUFirstFloor.png"
+floorplan_image_path = "Code/CroppedImages/WalkerHallFirstFloor.png"
 image = cv2.imread(floorplan_image_path)
 
 # Run the door_remover function (assuming it is defined)

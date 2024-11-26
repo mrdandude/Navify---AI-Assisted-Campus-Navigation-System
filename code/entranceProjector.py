@@ -26,8 +26,8 @@ import sys
 def project_entrances(
     building_name,
     floor_plan_image_path,
-    buildings_osm_file_path='data/buildings.osm',
-    nodes_osm_file_path='data/nodes.osm',
+    buildings_osm_file_path='Code/data/buildings.osm',
+    nodes_osm_file_path='Code/data/nodes.osm',
     interpolation_points=1000,
 ):
     """
@@ -300,15 +300,21 @@ def project_entrances(
         # If still not found, return the original new_point
         return new_point
 
+    # Move entrances 50 pixels inwards
     adjusted_entrances = []
     for entrance in transformed_entrances:
-        # Move the entrance 50 pixels inwards relative to the aligned global polygon
         adjusted_entrance = move_point_inwards_to_white_pixel(
             Polygon(transformed_polygon), entrance, 100, img, height, width
         )
-        adjusted_entrances.append(adjusted_entrance)
+        # Normalize the adjusted entrance coordinates to [0.0, 1.0]
+        x_normalized = adjusted_entrance[0] / width
+        y_normalized = adjusted_entrance[1] / height
+        adjusted_entrances.append((x_normalized, y_normalized))
 
-    return adjusted_entrances
+    # Entrances_global are in global coordinates (longitude, latitude)
+    entrances_global = entrances_projected  # Already in global coordinates
+
+    return adjusted_entrances, entrances_global
 
 
 def main():

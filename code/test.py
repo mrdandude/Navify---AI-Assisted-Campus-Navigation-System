@@ -11,6 +11,9 @@ from nodeInator import create_adjacency_list
 import weatherDataRetriever
 import cv2
 import numpy as np
+import pickle
+import joblib
+from entrance_mapper import map_entrances_to_nodes
 
 # node1 = Node(0, 0, False, "MU")
 # node3 = Node(1, 1, False, "MU") 
@@ -102,51 +105,105 @@ def preprocess_image_to_binary(image):
 
     return inverted_binary_array
 
-# Read the images
-MU_image = cv2.imread("Code/CutImages/Memorial Union.png")
-Walker_image = cv2.imread("Code/CutImages/Walker Hall.png")
 
-# Preprocess the images to binary numpy arrays
-MU_binary_array = preprocess_image_to_binary(MU_image)
-Walker_binary_array = preprocess_image_to_binary(Walker_image)
-num_zeros = np.count_nonzero(MU_binary_array == 0)
-num_ones = np.count_nonzero(MU_binary_array == 1)
-print(num_zeros)
+# # Initialize database
+# data = DatabaseInitiator()
+# database = data.get_database()
 
-# Create adjacency lists using the binary numpy arrays
-MU_adj_list = create_adjacency_list(MU_binary_array, buildingName="Memorial Union")
-Walker_adj_list = create_adjacency_list(Walker_binary_array, buildingName="Walker Hall")
+# # Measure and print time to add adjacency lists for each building
+# def time_add_adjacency_list(database, adjacency_list, building_name):
+#     start_time = time.time()
+#     database.add_adjacency_list(adjacency_list, building_name)
+#     end_time = time.time()
+#     print(f"Adding adjacency list for '{building_name}' took {end_time - start_time:.2f} seconds.")
 
-import pickle
-
-# Initialize database
-data = DatabaseInitiator()
-database = data.get_database()
-
-# Measure and print time to add adjacency lists for each building
-def time_add_adjacency_list(database, adjacency_list, building_name):
-    start_time = time.time()
-    database.add_adjacency_list(adjacency_list, building_name)
-    end_time = time.time()
-    print(f"Adding adjacency list for '{building_name}' took {end_time - start_time:.2f} seconds.")
-
-# Add adjacency lists and measure time
-time_add_adjacency_list(database, MU_adj_list, "Memorial Union")
-time_add_adjacency_list(database, Walker_adj_list, "Walker Hall")
+# # Add adjacency lists and measure time
+# time_add_adjacency_list(database, MU_adj_list, "Memorial Union")
+# time_add_adjacency_list(database, Walker_adj_list, "Walker Hall")
 
 
-# Save the database to a pickle file
-pickle_filepath = "database.pkl"
-with open(pickle_filepath, "wb") as f:
-    pickle.dump(database, f)
-    print(f"Database saved to '{pickle_filepath}'.")
+# # Save the database to a pickle file
+# pickle_filepath = "database.pkl"
+# with open(pickle_filepath, "wb") as f:
+#     pickle.dump(database, f)
+#     print(f"Database saved to '{pickle_filepath}'.")
 
-# Benchmark nearest node search
-start = time.time()
-n = database.find_nearest_node("Memorial Union", 0.1, 0.2)
-end = time.time()
-print(f"Nearest node search took {end - start:.4f} seconds.")
-print(f"Nearest node: {n}, Coordinates: ({n.x}, {n.y})")
+# # Benchmark nearest node search
+# start = time.time()
+# n = database.find_nearest_node("Memorial Union", 0.1, 0.2)
+# end = time.time()
+# print(f"Nearest node search took {end - start:.4f} seconds.")
+# print(f"Nearest node: {n}, Coordinates: ({n.x}, {n.y})")
+
+# filename: main.py
+
+def main():
+    # Read the images
+    MU_image = cv2.imread("Code/CutImages/Memorial Union.png")
+    Walker_image = cv2.imread("Code/CutImages/Walker Hall.png")
+
+    # Check if images are loaded correctly
+    if MU_image is None:
+        print("Error: Memorial Union image not found or unable to read.")
+        return
+    if Walker_image is None:
+        print("Error: Walker Hall image not found or unable to read.")
+        return
+
+    # Preprocess the images to binary numpy arrays
+    MU_binary_array = preprocess_image_to_binary(MU_image)
+    Walker_binary_array = preprocess_image_to_binary(Walker_image)
+
+    a = time.time()
+    # Create adjacency lists using the binary numpy arrays
+    MU_adj_list = create_adjacency_list(MU_binary_array, buildingName="Memorial Union")
+    Walker_adj_list = create_adjacency_list(Walker_binary_array, buildingName="Walker Hall")
+    b = time.time()
+    print(b-a)
+    # Initialize the database
+    data = DatabaseInitiator()
+    database = data.get_database()
+    c = time.time()
+    print(c-b)
+
+    # Add adjacency lists for buildings
+    database.add_adjacency_list(MU_adj_list, "Memorial Union")
+    database.add_adjacency_list(Walker_adj_list, "Walker Hall")
+    d = time.time()
+    print(d-c)
+
+    buildings = [
+        {
+            "name": "Memorial Union",
+            "floor_plan_image_path": "Code/CutImages/Memorial Union.png"
+        },
+        {
+            "name": "Walker Hall",
+            "floor_plan_image_path": "Code/CutImages/Walker Hall.png"
+        }
+    ]
+    for building in buildings:
+        building_name = building["name"]
+        floor_plan_image_path = building["floor_plan_image_path"]
+        map_entrances_to_nodes(database, building_name, floor_plan_image_path)
+    e = time.time()
+    print(e-d)
+    print(database.outdoor_entrance_dict["Memorial Union"][0].x, database.outdoor_entrance_dict["Memorial Union"][0].y)
+    print(database.indoor_entrance_dict["Memorial Union"][0].x, database.indoor_entrance_dict["Memorial Union"][0].y)
+
+    final_pickle_filepath = "MemorialAdj.pkl"
+    try:
+        with open(final_pickle_filepath, "wb") as f:
+            joblib.dump(MU_adj_list, f)
+        print(f"Final database has been saved to '{final_pickle_filepath}'.")
+    except Exception as e:
+        print(f"Error saving final database to pickle: {e}")
+    f = time.time()
+    print(f-e)
+
+if __name__ == "__main__":
+    main()
+
 
 
 

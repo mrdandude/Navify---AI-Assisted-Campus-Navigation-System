@@ -1,6 +1,7 @@
+# filename: database.py
+
 import math
 import matplotlib.pyplot as plt
-from scipy.spatial import KDTree
 import numpy as np
 from collections import defaultdict
 
@@ -21,39 +22,23 @@ class Database:
         self.outdoor_entrance_dict = outdoor_entrance_dict if outdoor_entrance_dict is not None else {}
         self.corresponding_node = corresponding_node if corresponding_node is not None else {}
         
-        # Initialize KD-Tree storage and node mappings
-        self.kdtree_dict = {}
-        self.node_mappings = {}
+        # Removed KD-Tree storage and node mappings
+        # self.kdtree_dict = {}
+        # self.node_mappings = {}
 
     def add_adjacency_list(self, adj_list, building_name):
         """
-        Adds an adjacency list for a given building and builds a KD-Tree for efficient nearest-node search.
+        Adds an adjacency list for a given building.
         
         Parameters:
         - adj_list (dict): Maps Node instances to lists of (neighbor_node, Edge) tuples.
         - building_name (str): The name of the building.
         """
         self.adjacency_dict[building_name] = adj_list
-        self._build_kdtree(building_name, adj_list)
+        # Removed KD-Tree building
+        # self._build_kdtree(building_name, adj_list)
 
-    def _build_kdtree(self, building_name, adjacency_list):
-        """
-        Builds a KD-Tree for the nodes in the specified building.
-        
-        Parameters:
-        - building_name (str): The name of the building.
-        - adjacency_list (dict): The adjacency list for the building.
-        """
-        # Extract node coordinates as float32 for memory efficiency
-        nodes = list(adjacency_list.keys())
-        points = np.array([[node.x, node.y] for node in nodes], dtype=np.float32)
-        
-        # Build the KD-Tree
-        kdtree = KDTree(points)
-        self.kdtree_dict[building_name] = kdtree
-        
-        # Map KD-Tree indices to Node instances
-        self.node_mappings[building_name] = nodes
+    # Removed _build_kdtree method
 
     def get_building_adjacency_list(self, building_id):
         """
@@ -244,15 +229,15 @@ class Database:
 
     def find_nearest_node(self, building_name, x, y, early_exit_radius=0.01):
         """
-        Finds the nearest node to the given relative coordinates within the specified building
-        using a KD-Tree for efficient search. If a node is found within 'early_exit_radius',
-        the search stops early.
+        Finds the nearest node to the given coordinates within the specified building
+        by iterating through all nodes. If the building is not "Outdoor" and a node is found
+        within 'early_exit_radius', the search stops early.
         
         Parameters:
         - building_name (str): The name of the building.
-        - x (float): Relative x-coordinate (0.0 to 1.0).
-        - y (float): Relative y-coordinate (0.0 to 1.0).
-        - early_exit_radius (float): The radius within which to stop searching if a node is found.
+        - x (float): Relative x-coordinate (0.0 to 1.0) for indoor buildings or global longitude for 'Outdoor'.
+        - y (float): Relative y-coordinate (0.0 to 1.0) for indoor buildings or global latitude for 'Outdoor'.
+        - early_exit_radius (float): The radius within which to stop searching if a node is found (applies only to non-Outdoor).
         
         Returns:
         - nearest_node (Node): The Node instance closest to the provided coordinates.
@@ -263,46 +248,39 @@ class Database:
         # Input Validation
         if not isinstance(building_name, str):
             raise ValueError("Building name must be a string.")
-        
+
         if building_name not in self.adjacency_dict:
             raise ValueError(f"Building '{building_name}' does not exist in the database.")
-        
+
         if not (isinstance(x, (int, float)) and isinstance(y, (int, float))):
             raise ValueError("Coordinates x and y must be numbers (int or float).")
-        
-        if not (0.0 <= x <= 1.0 and 0.0 <= y <= 1.0):
-            raise ValueError("Relative coordinates x and y must be between 0.0 and 1.0.")
-        
-        if building_name not in self.kdtree_dict or building_name not in self.node_mappings:
-            raise ValueError(f"KD-Tree for building '{building_name}' has not been built.")
-        
-        kdtree = self.kdtree_dict[building_name]
-        nodes = self.node_mappings[building_name]
-        
-        # Query for nodes within the early_exit_radius
-        indices = kdtree.query_ball_point([x, y], r=early_exit_radius)
-        
-        if indices:
-            # Find the closest node among the ones within the radius
-            min_distance = float('inf')
-            nearest_node = None
-            for idx in indices:
-                node = nodes[idx]
-                distance = math.sqrt((node.x - x) ** 2 + (node.y - y) ** 2)
-                if distance < min_distance:
-                    min_distance = distance
-                    nearest_node = node
-                    # Early exit if distance is zero
-                    if distance == 0:
-                        break
-            print(f"Nearest Node Found within {early_exit_radius} radius: ({nearest_node.x}, {nearest_node.y}), Distance: {min_distance:.4f}")
-            return nearest_node
-        else:
-            # If no nodes found within the radius, perform a nearest neighbor search
-            distance, index = kdtree.query([x, y], k=1)
-            nearest_node = nodes[index]
-            print(f"Nearest Node Found: ({nearest_node.x}, {nearest_node.y}), Distance: {distance:.4f}")
-            return nearest_node
+
+        # Enforce relative coordinates only for Indoor buildings
+        if building_name != "Outdoor":
+            if not (0.0 <= x <= 1.0 and 0.0 <= y <= 1.0):
+                raise ValueError("Relative coordinates x and y must be between 0.0 and 1.0.")
+
+        adjacency_list = self.adjacency_dict[building_name]
+        nodes = list(adjacency_list.keys())
+
+        # Determine if early exit condition should be applied
+        apply_early_exit = building_name != "Outdoor"
+
+        nearest_node = None
+        min_distance = float('inf')
+
+        for node in nodes:
+            distance = math.sqrt((node.x - x) ** 2 + (node.y - y) ** 2)
+            if distance < min_distance:
+                min_distance = distance
+                nearest_node = node
+                # Early exit if applicable
+                if apply_early_exit and distance <= early_exit_radius:
+                    print(f"Nearest Node Found within {early_exit_radius} radius: ({nearest_node.x}, {nearest_node.y}), Distance: {min_distance:.4f}")
+                    return nearest_node
+
+        print(f"Nearest Node Found: ({nearest_node.x}, {nearest_node.y}), Distance: {min_distance:.4f}, Node: {nearest_node}")
+        return nearest_node
 
     def plot_outdoor(self, step_delay=0.00001, show_incrementally=True, path_nodes=None):
         """

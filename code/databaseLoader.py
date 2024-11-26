@@ -1,3 +1,5 @@
+# filename: databaseInitiator.py
+
 import xml.etree.ElementTree as ET
 import math
 from database import Database
@@ -24,7 +26,7 @@ class DatabaseInitiator:
         self.database = self.create_database()
 
         # Optional: Output some information
-        #self.print_summary()
+        # self.print_summary()
 
     @staticmethod
     def compute_time(node1, node2):
@@ -148,25 +150,31 @@ class DatabaseInitiator:
 
         for building_id, nodes in outdoor_entrance_dict.items():
             for node in nodes:
-                corresponding_node[node] = None  # No corresponding node
+                corresponding_node[node] = None  # No corresponding node yet
 
         return corresponding_node
 
     def create_database(self):
-        return Database(
-            adjacency_dict={'Outdoor': self.adjacency_list},
-            indoor_entrance_dict={},  # Empty since we have no indoor entrances
+        # Initialize the Database with the outdoor adjacency list
+        database = Database(
+            adjacency_dict={},  # Will add adjacency lists later
+            indoor_entrance_dict={},  # Empty since we have no indoor entrances yet
             outdoor_entrance_dict=self.outdoor_entrance_dict,
             corresponding_node=self.corresponding_node
         )
+
+        # Add the 'Outdoor' adjacency list to the database using add_adjacency_list
+        database.add_adjacency_list(self.adjacency_list, 'Outdoor')
+
+        return database
 
     def print_summary(self):
         print("Database has been successfully created.")
         total_nodes = len(self.database.adjacency_dict['Outdoor'])
         total_edges = sum(len(neighbors) for neighbors in self.database.adjacency_dict['Outdoor'].values()) // 2  # Divide by 2 for undirected graph
-        #print(f"Total nodes in the largest component: {total_nodes}")
-        #print(f"Total edges in the largest component: {total_edges}")
-        #print(f"Number of building nodes in outdoor_entrance_dict: {sum(len(nodes) for nodes in self.database.outdoor_entrance_dict.values())}")
+        print(f"Total nodes in the largest component: {total_nodes}")
+        print(f"Total edges in the largest component: {total_edges}")
+        print(f"Number of building nodes in outdoor_entrance_dict: {sum(len(nodes) for nodes in self.database.outdoor_entrance_dict.values())}")
 
     def get_database(self):
         return self.database

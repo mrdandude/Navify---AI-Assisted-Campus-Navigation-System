@@ -127,6 +127,10 @@ def get_building_names():
 
     return building_names
 
+@app.route('/information')
+def information():
+    return render_template('information.html')
+
 @app.route('/', methods=['GET', 'POST'])
 def index():
     if request.method == 'POST':

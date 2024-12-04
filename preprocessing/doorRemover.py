@@ -242,7 +242,9 @@ def door_remover(image):
 
             if detections:
                 # Apply straight line removal
-                filtered_detections = remove_straight_line_detections(preprocessed_image, detections, line_threshold=5, angle_variance=10)
+                # filtered_detections = remove_straight_line_detections(preprocessed_image, detections, line_threshold=5, angle_variance=10)
+                # Since line removal is commented out, use detections directly
+                filtered_detections = detections
 
                 if filtered_detections:
                     # Compute average confidence from remaining detections
@@ -280,7 +282,9 @@ def door_remover(image):
 
             if detections:
                 # Apply straight line removal
-                filtered_detections = remove_straight_line_detections(best_preprocessed_image, detections, line_threshold=5, angle_variance=10)
+                # filtered_detections = remove_straight_line_detections(best_preprocessed_image, detections, line_threshold=5, angle_variance=10)
+                # Since line removal is commented out, use detections directly
+                filtered_detections = detections
 
                 if filtered_detections:
                     all_detections.extend(filtered_detections)
@@ -304,11 +308,11 @@ def door_remover(image):
             best_preprocessed_image[y_start:y_end, x_start:x_end] = 0  # For binary image
 
         # Return the best image scale and the modified preprocessed image
-        return best_image_scale, 255-best_preprocessed_image
+        return best_image_scale, 255 - best_preprocessed_image
     else:
         # No optimal image scale found with positive average confidence.
         return None, None
-    
+
 # # Load the original image
 # floorplan_image_path = "Code/CroppedImages/WalkerHallFirstFloor.png"
 # image = cv2.imread(floorplan_image_path)

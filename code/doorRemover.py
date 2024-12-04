@@ -310,7 +310,7 @@ def door_remover(image):
         return None, None
     
 # Load the original image
-floorplan_image_path = "Code/CroppedImages/WalkerHallFirstFloor.png"
+floorplan_image_path = "CroppedImages/WalkerHallFirstFloor.png"
 image = cv2.imread(floorplan_image_path)
 
 # Run the door_remover function (assuming it is defined)
@@ -320,17 +320,17 @@ print("Scale Factor:", scale_factor)
 
 # Save the resulting image
 output_path = "MUWithoutDoors.png"
-cv2.imwrite(output_path, image_without_doors)
+#cv2.imwrite(output_path, image_without_doors)
 print(f"Image saved to {output_path}")
 
 # Plot the original and resulting image
 fig, axes = plt.subplots(1, 2, figsize=(14, 7))
 axes[0].imshow(cv2.cvtColor(image, cv2.COLOR_BGR2RGB))
-axes[0].set_title("Original Image")
+#axes[0].set_title("Original Image")
 axes[0].axis('off')
 
 axes[1].imshow(image_without_doors, cmap='gray')
-axes[1].set_title("Image Without Doors")
+#axes[1].set_title("Image Without Doors")
 axes[1].axis('off')
 
 plt.show()

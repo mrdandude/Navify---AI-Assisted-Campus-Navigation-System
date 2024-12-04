@@ -4,7 +4,7 @@ import math
 import matplotlib.pyplot as plt
 import numpy as np
 from collections import defaultdict
-from shapely.geometry import Polygon, Point
+from shapely.geometry import Polygon, Point, LineString
 from shapely.ops import nearest_points
 
 
@@ -159,37 +159,46 @@ class Database:
     def get_edges_within_polygons(self, polygons):
         """
         Given a list of polygons (each polygon is a list of [latitude, longitude] coordinates),
-        return a list of lists, where each inner list contains the edges that are within
-        the corresponding polygon.
-        An edge is considered within a polygon if both its nodes are inside the polygon.
-        
+        return a list of lists, where each inner list contains the edges that are entirely within
+        or partially intersect the corresponding polygon.
+
         Parameters:
             polygons (List[List[List[float]]]): A list of polygons, each defined by a list of [latitude, longitude] coordinates.
-        
+
         Returns:
-            List[List[Edge]]: A list where each element is a list of Edge instances within the corresponding polygon.
+            List[List[Edge]]: A list where each element is a list of Edge instances within or intersecting the corresponding polygon.
         """
         outdoor_edges = self.get_edges()
         result = []
+
+        # Create LineStrings for all edges
+        edge_line_map = {
+            edge: LineString([(edge.node1.x, edge.node1.y), (edge.node2.x, edge.node2.y)]) for edge in outdoor_edges
+        }
 
         for polygon_coords in polygons:
             if not polygon_coords:
                 result.append([])
                 continue
 
-            # Create a Shapely Polygon object
-            polygon = Polygon(polygon_coords)
+            try:
+                # Create a Shapely Polygon object
+                polygon = Polygon([(lon, lat) for lat, lon in polygon_coords])  # Ensure (lon, lat) order
+            except ValueError as e:
+                print(f"Invalid polygon: {polygon_coords}, error: {e}")
+                result.append([])
+                continue
 
-            inside_edges = []
-            for edge in outdoor_edges:
-                point1 = Point(edge.node1.x, edge.node1.y)
-                point2 = Point(edge.node2.x, edge.node2.y)
-                if polygon.contains(point1) and polygon.contains(point2):
-                    inside_edges.append(edge)
+            inside_or_intersecting_edges = []
+            for edge, line in edge_line_map.items():
+                if polygon.intersects(line):  # Check if the edge intersects or is within the polygon
+                    inside_or_intersecting_edges.append(edge)
 
-            result.append(inside_edges)
+            result.append(inside_or_intersecting_edges)
 
         return result
+
+
 
     def find_nearest_node(self, building_name, x, y, early_exit_radius=0.01):
         """

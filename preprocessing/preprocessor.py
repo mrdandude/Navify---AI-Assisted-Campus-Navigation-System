@@ -259,6 +259,7 @@ def main():
 
     # Step 2: Remove the doors from the cropped images and store the scales in a dictionary
     scales = door_processor(cropped_folder_path, output_folder_path)
+    print(scales)
 
     # Step 3: Process entrances based on the scales dictionary
     entrance_processor(scales, cropped_folder_path, database)

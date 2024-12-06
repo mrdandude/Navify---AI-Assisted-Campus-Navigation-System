@@ -178,12 +178,12 @@ def compute_iou(polygon1, polygon2):
 
 def main():
     # === Configuration ===
-    building_name = "Memorial Union"
-    floor_plan_image_path = "Code/CroppedImages/MUFirstFloor.png"
+    building_name = "Walker Hall"
+    floor_plan_image_path = "demo/hdFloorPlans/Walker Hall.png"
 
     # Paths to the OSM files
-    buildings_osm_file_path = 'Code/data/buildings.osm'
-    nodes_osm_file_path = 'Code/data/nodes.osm'
+    buildings_osm_file_path = 'data/buildings.osm'
+    nodes_osm_file_path = 'data/nodes.osm'
 
     # Number of points for interpolation
     interpolation_points = 1000

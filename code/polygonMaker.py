@@ -78,6 +78,7 @@ def find_floor_plan_outline(image_path,
     except Exception as e:
         print(f"An error occurred: {e}")
         return None
+    
 
 def parse_osm_buildings(buildings_osm_file_path, nodes_osm_file_path):
     """

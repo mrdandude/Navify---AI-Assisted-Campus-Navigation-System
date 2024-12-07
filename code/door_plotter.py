@@ -343,7 +343,7 @@ def door_remover(image):
 
 def main():
     # Path to the floorplan image
-    floorplan_image_path = "CroppedImages/DeathStarFirstFloor.png"
+    floorplan_image_path = "preprocessing/CroppedFloorPlans/Robbins Hall.png"
 
     # Check if the image exists
     if not os.path.exists(floorplan_image_path):
@@ -405,6 +405,7 @@ def main():
     ax3.set_title("After Non-Maximum Suppression (NMS)")
     ax3.axis('off')
 
+
     # Bottom Right: Final Image Without Doors
     ax4.imshow(image_without_doors_rgb)
     ax4.set_title("Final Image Without Doors")
@@ -420,6 +421,17 @@ def main():
     output_path = "MUWithoutDoors.png"
     cv2.imwrite(output_path, image_without_doors)
     print(f"Image saved to {output_path}")
+
+    # Create a figure
+    fig, ax3 = plt.subplots(figsize=(6, 6))  # Adjust size as needed
+
+    # Plot the image in the "Bottom Left" style
+    ax3.imshow(image_with_final_detections)
+    ax3.set_title("After Non-Maximum Suppression (NMS)", fontsize=12)  # Set title
+    ax3.axis('off')  # Turn off axis for a cleaner look
+
+    # Display the plot
+    plt.show()
 
 if __name__ == "__main__":
     main()

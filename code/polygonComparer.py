@@ -335,7 +335,7 @@ def main():
         'similarity_no_reflect': '#17becf',   # Cyan
         'similarity_reflect': '#bcbd22'        # Olive
     }
-
+    
     # --- First Subplot: Global Coordinates ---
     ax_global = axes[0, 0]
     ax_global.set_title('Global Coordinates', fontsize=14)
